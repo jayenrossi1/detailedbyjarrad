@@ -498,22 +498,48 @@
       input.value = value === null || value === undefined ? '' : String(value);
       post.appendChild(input);
     }
-    add('_subject', 'Quote request from ' + values.get('name'));
+    // The email Jarrad gets is a two-column table, one row per field, in this order.
+    // Empty answers are left out so the print-out has no blank rows.
+    function clean(value) {
+      return String(value === null || value === undefined ? '' : value).replace(/\s+/g, ' ').trim();
+    }
+    function addRow(label, value) {
+      if (clean(value)) {
+        add(label, clean(value));
+      }
+    }
+    var size = vehicleField.value;
+    var heavy = estimate().kind === 'quote';
+    var serviceLines = picked.map(function (id) {
+      var price = prices[id] ? prices[id][size] : null;
+      return nameFor(id) + (heavy ? '' : ' (' + (typeof price === 'number' ? money(price) : 'price on request') + ')');
+    });
+    var customerName = clean(values.get('name'));
+    var customerSuburb = clean(values.get('suburb'));
+    var customerEmail = clean(values.get('email'));
+    var sentAt = '';
+    try {
+      sentAt = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    } catch (error) {
+      sentAt = new Date().toString();
+    }
+    add('_subject', 'Quote request: ' + customerName + (customerSuburb ? ', ' + customerSuburb : ''));
     add('_template', 'table');
     add('_captcha', 'false');
     add('_next', location.origin + location.pathname + '?sent=1#quote');
-    add('Name', values.get('name'));
-    add('Mobile', values.get('mobile'));
-    if (String(values.get('email') || '').trim()) {
-      add('email', values.get('email'));
+    if (customerEmail) {
+      add('_replyto', customerEmail);
     }
-    add('Car', values.get('car'));
-    add('Vehicle size', selectedLabel(vehicleField));
-    add('Condition', selectedLabel(dirtField));
-    add('Suburb or postcode', values.get('suburb'));
-    add('Services', picked.length ? picked.map(nameFor).join(', ') : 'None chosen');
-    add('Estimate', estimateSummary());
-    add('Anything else', values.get('message'));
+    addRow('Name', customerName);
+    addRow('Mobile', values.get('mobile'));
+    addRow('Email', customerEmail);
+    addRow('Suburb or postcode', customerSuburb);
+    addRow('Car', values.get('car'));
+    addRow('Vehicle size', selectedLabel(vehicleField));
+    addRow('Condition', selectedLabel(dirtField));
+    addRow('Services', serviceLines.length ? serviceLines.join(', ') : 'None chosen');
+    addRow('Estimate', estimateSummary());
+    addRow('Notes from customer', values.get('message'));
     var attached = 0;
     try {
       photos.forEach(function (photo, index) {
@@ -521,7 +547,7 @@
         transfer.items.add(new File([photo.blob], 'car-photo-' + (index + 1) + '.jpg', { type: 'image/jpeg' }));
         var input = document.createElement('input');
         input.type = 'file';
-        input.name = 'photo_' + (index + 1);
+        input.name = 'Photo ' + (index + 1);
         input.files = transfer.files;
         if (input.files.length === 1) {
           post.appendChild(input);
@@ -534,6 +560,7 @@
     add('Photos', photos.length
       ? attached + ' of ' + photos.length + ' attached' + (attached < photos.length ? '. Ask the customer to text the rest.' : '')
       : 'None');
+    add('Sent', sentAt);
     document.body.appendChild(post);
     post.submit();
   }
