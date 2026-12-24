@@ -391,7 +391,7 @@ def main():
                 + '</fieldset><p class="colours__name" id="colour-name" aria-live="polite">' + esc(a["colours"][0][1]) + "</p>"
             )
         hint = f'<span class="act__hint">{esc(a["hint"])}</span>' if a.get("hint") else ""
-        words = f'<p class="act__text">{esc(a["text"])} {hint}</p>'.replace("> <", "><") if a["text"] or hint else ""
+        words = f'<p class="act__text">{esc(a["text"])} {hint}</p>' if a["text"] else f'<p class="act__text act__hint">{esc(a.get("hint"))}</p>'
         return (
             f'<div class="act act--{esc(a["side"])}" id="act-{esc(a["id"])}" data-station="{esc(a["id"])}"><div class="act__pin"><div class="act__copy">'
             f'<h3>{esc(a["title"])}</h3>{words}{extra}'

@@ -70,3 +70,7 @@ The cart sends the order to the owner by text or email. He confirms it and arran
 - `tools/studio/`: the source of the 3D scene and the ute, and the scripts that rebuild them (`tools/studio/build.sh`).
 - `tools/tests/site.py`: checks the whole page: links, messages, cart, quote form, reviews, keyboard, and 18 screen sizes. Run it before publishing.
 - `fonts/`: Archivo, subset to Latin and self-hosted (SIL Open Font License, see `fonts/OFL-Archivo.txt`).
+
+## Going back
+
+The version before the 3D studio is commit `03519bc`. To bring it back: `git checkout 03519bc -- . && git commit -m "Bring back the previous version"`, then push.

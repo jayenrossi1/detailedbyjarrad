@@ -56,7 +56,7 @@
 
     /* ---------- layout: turn stations into keys along the page ---------- */
     function layout() {
-      vw = canvas.clientWidth || window.innerWidth; vh = o.height ? o.height() : window.innerHeight; tall = !!(window.matchMedia && window.matchMedia('(max-aspect-ratio: 82/100), (max-width: 60rem) and (min-height: 32.01rem)').matches);
+      vw = canvas.clientWidth || window.innerWidth; var pin = document.querySelector('.act__pin'); vh = pin && pin.offsetHeight || window.innerHeight; /* the small viewport, so a sliding address bar changes nothing */ tall = !!(window.matchMedia && window.matchMedia('(max-aspect-ratio: 82/100), (max-width: 60rem) and (min-height: 32.01rem)').matches);
       var scroll = window.pageYOffset || 0, full = canvas.clientHeight || vh; keys = []; stops = [];
       Array.prototype.forEach.call(document.querySelectorAll('[data-station]'), function (el) {
         var name = el.getAttribute('data-station'), plan = PLAN[name]; if (!plan) return;
@@ -85,7 +85,7 @@
       return v;
     }
     function station(at) { var mid = at + vh * 0.5, i; for (i = 0; i < stops.length; i++) if (mid >= stops[i].top && mid < stops[i].bottom) return stops[i]; return null; }
-    function open(at) { for (var i = 0; i < stops.length; i++) if (stops[i].bottom > at + 2 && stops[i].top < at + vh - 2) return true; return false; }
+    function open(at) { var h = canvas.clientHeight || vh; for (var i = 0; i < stops.length; i++) if (stops[i].bottom > at + 2 && stops[i].top < at + h - 2) return true; return false; }
 
     /* ---------- how much to draw ---------- */
     var small = Math.min(screen.width, screen.height) < 700, budget = small ? 0.95e6 : 2.3e6, floorPx = small ? 0.42e6 : 0.6e6, topPx = small ? 1.3e6 : 3.6e6, msaa = 4, refl = 0.5, slow = 0, quick = 0, wait = 5, drops = 0;
