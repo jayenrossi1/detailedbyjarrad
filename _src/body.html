@@ -1,12 +1,14 @@
 {{DRAFT}}
 <a class="skip-link" href="#services">Skip to services</a>
 
-<header class="site-head">
+<header class="site-head" id="site-head">
   <div class="site-head__inner">
-    <a class="wordmark" href="#top" aria-label="{{BUSINESS}}, back to top"><img class="wordmark__badge" src="{{LOGO_SMALL}}" alt="" width="36" height="36"><span class="wordmark__name">{{BUSINESS}}</span></a>
+    <a class="wordmark" href="#top" aria-label="{{BUSINESS}}, back to top"><img class="wordmark__badge" src="{{LOGO_SMALL}}" alt="" width="40" height="40"><span class="wordmark__name">{{BUSINESS}}</span></a>
     <nav class="site-nav" aria-label="Main">
+      <a href="#work">The work</a>
       <a href="#services">Services</a>
       <a href="#reviews">Reviews</a>
+      <a href="#areas">Areas</a>
       {{NAV_MERCH}}
       <a href="#contact">Contact</a>
       {{HEADER_CALL}}
@@ -16,20 +18,40 @@
   <div class="scroll-line" id="scroll-line" aria-hidden="true"></div>
 </header>
 
+<div class="studio" id="studio" aria-hidden="true">
+  <picture>
+    <source media="(max-aspect-ratio: 82/100)" srcset="img/stills/hero-tall.webp{{V}}" width="780" height="1688">
+    <img class="studio__still is-on" id="studio-still" src="img/stills/hero-wide.webp{{V}}" alt="" width="1600" height="900" fetchpriority="high" decoding="async">
+  </picture>
+  <canvas class="studio__canvas" id="studio-canvas"></canvas>
+  <div class="studio__shade" id="studio-shade"><i></i></div>
+</div>
+
 <main id="top">
-  <section class="hero">
-    <div class="hero__light" aria-hidden="true"></div>
-    <div class="hero__inner">
-      <div class="hero__mark"><img class="hero__badge" src="{{LOGO_LARGE}}" alt="{{BUSINESS}} logo" width="560" height="560"></div>
-      <h1>{{BUSINESS}}</h1>
-      <p class="lead">{{TAGLINE}}</p>
-      {{HERO_RATING}}
-      <div class="actions">
-        <a class="btn btn-primary" href="#quote">Get an estimate</a>
-        {{HERO_CALL}}
+  <section class="hero" id="hero" data-station="hero" aria-labelledby="hero-name">
+    <div class="hero__pad" id="hero-pad" aria-hidden="true"></div>
+    <div class="hero__foot">
+      <h1 class="nameplate" id="hero-name"><span class="nameplate__line">Detailed</span> <span class="nameplate__line">By Jarrad</span></h1>
+      <div class="hero__row">
+        <div class="hero__say">
+          <p class="lead">{{TAGLINE}}</p>
+          {{HERO_RATING}}
+        </div>
+        <div class="hero__do">
+          <p class="wipe" id="wipe" aria-hidden="true"><svg class="wipe__ring" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" class="wipe__track"/><circle cx="24" cy="24" r="20" class="wipe__fill" id="wipe-fill" pathLength="100"/><circle cx="24" cy="24" r="15" class="wipe__inner"/></svg><span id="wipe-text">Wipe the dirt off</span></p>
+          <div class="actions">
+            <a class="btn btn-primary" href="#quote">Get an estimate</a>
+            {{HERO_CALL}}
+          </div>
+          <p class="hero__alt">Or <a href="{{FACEBOOK}}" target="_blank" rel="noopener">message Jarrad on Facebook</a></p>
+        </div>
       </div>
-      <p class="hero__alt">Or <a href="{{FACEBOOK}}" target="_blank" rel="noopener">message Jarrad on Facebook</a></p>
     </div>
+  </section>
+
+  <section class="story" id="work" aria-labelledby="work-title">
+    <h2 class="visually-hidden" id="work-title">{{STORY_TITLE}}</h2>
+    {{STORY}}
   </section>
 
   <section class="services" id="services" aria-labelledby="services-title">
@@ -137,33 +159,48 @@
   </section>
 
   <section class="reviews" id="reviews" aria-labelledby="reviews-title">
-    <div class="wrap reviews__head">
-      <div>
+    <div class="wrap reviews__layout">
+      <div class="reviews__score">
         <h2 id="reviews-title">Reviews</h2>
+        <p class="score"><span class="score__figure">{{REVIEW_RATING}}</span><span class="stars" aria-hidden="true"></span></p>
         <p class="intro">Rated {{REVIEW_RATING}} out of 5 from {{REVIEW_COUNT}} Google reviews.{{REVIEWS_LINK}}</p>
       </div>
-      <div class="reviews__controls">
-        <span class="reviews__count" id="reviews-count"></span>
-        <button class="btn btn-line reviews__btn" type="button" id="reviews-prev" aria-label="Previous reviews"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <button class="btn btn-line reviews__btn" type="button" id="reviews-next" aria-label="Next reviews"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+      <div class="reviews__stage">
+        <ul class="reviews__track" id="reviews-track" tabindex="0" aria-label="Customer reviews. Scroll sideways for more.">
+          {{REVIEWS_ALL}}
+        </ul>
+        <div class="reviews__controls">
+          <button class="btn btn-line reviews__btn" type="button" id="reviews-prev" aria-label="Previous review"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <button class="btn btn-line reviews__btn" type="button" id="reviews-next" aria-label="Next review"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+          <span class="reviews__count" id="reviews-count"></span>
+        </div>
       </div>
     </div>
-    <ul class="reviews__track" id="reviews-track" tabindex="0" aria-label="Customer reviews. Scroll sideways for more.">
-      {{REVIEWS_ALL}}
-    </ul>
   </section>
+
+  {{REACH}}
 
   {{MERCH}}
 
   <section class="contact" id="contact" aria-labelledby="contact-title">
-    <div class="wrap">
-      <h2 id="contact-title">Contact {{OWNER}}</h2>
-      <p class="intro">Whichever suits you. {{OWNER}} replies to every message.</p>
-      <ul class="ways">
-        {{CONTACT_WAYS}}
-      </ul>
-      {{TOWNS}}
-      {{FOOT_HOURS}}
+    <div class="finale" data-station="finale">
+      <div class="finale__copy">
+        <h2 id="contact-title">Contact {{OWNER}}</h2>
+        <p class="lead">Whichever suits you. {{OWNER}} replies to every message.</p>
+        <div class="actions">
+          {{FINALE_ACTIONS}}
+        </div>
+        {{FOOT_HOURS}}
+      </div>
+    </div>
+    <div class="contact__body">
+      <div class="wrap">
+        {{ASKER}}
+        <h3 class="ways-title">Every way to reach him</h3>
+        <ul class="ways">
+          {{CONTACT_WAYS}}
+        </ul>
+      </div>
     </div>
   </section>
 </main>
@@ -178,10 +215,12 @@
   </div>
 </footer>
 
-<nav class="sticky-bar" aria-label="Quick actions">
+<nav class="sticky-bar" id="sticky-bar" aria-label="Quick actions">
   <a class="btn btn-primary" href="#quote">Get an estimate</a>
   {{STICKY_SECOND}}
 </nav>
+
+<div class="cloth-ring" id="cloth-ring" aria-hidden="true"></div>
 
 {{MERCH_CART}}
 

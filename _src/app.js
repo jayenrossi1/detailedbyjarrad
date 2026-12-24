@@ -1,5 +1,6 @@
-/* Detailed By Jarrad: menu picks, instant estimate, photo dropbox and the quote form.
-   No dependencies, and no network calls until a request is sent. */
+/* Detailed By Jarrad: menu picks, instant estimate, photo dropbox, quote form, cart,
+   the message builder, and the switch that brings the studio in once the page is up.
+   No dependencies. */
 (function () {
   'use strict';
 
@@ -957,6 +958,16 @@
     }
     var cards = track.children;
     var queued = false;
+    var seen = !('IntersectionObserver' in window);
+    if (!seen) {
+      new IntersectionObserver(function (entries, watcher) {
+        if (entries[0].isIntersecting) {
+          seen = true;
+          watcher.disconnect();
+          paint();
+        }
+      }, { threshold: 0.35 }).observe(track);
+    }
 
     function metrics() {
       var style = window.getComputedStyle(track);
@@ -974,6 +985,9 @@
       var first = atEnd ? Math.max(1, total - m.visible + 1) : Math.min(total, Math.floor((track.scrollLeft + m.step / 2) / m.step) + 1);
       var last = Math.min(total, first + m.visible - 1);
       count.textContent = (first === last ? first : first + ' to ' + last) + ' of ' + total;
+      for (var i = 0; i < total; i++) {
+        cards[i].classList.toggle('is-live', seen && i >= first - 1 && i < last);
+      }
       prev.disabled = track.scrollLeft < 4;
       next.disabled = atEnd;
     }
@@ -999,9 +1013,15 @@
     paint();
   })();
 
-  /* Header: reading progress, and the section in view marked in the menu. */
+  /* Header: reading progress, the section in view, and whether the studio is behind it.
+     The phone bar rises once the buttons in the hero have gone, and steps aside for the last stop. */
   (function () {
+    var head = document.getElementById('site-head');
     var line = document.getElementById('scroll-line');
+    var bar = document.getElementById('sticky-bar');
+    var hero = document.getElementById('hero');
+    var finale = document.querySelector('.finale');
+    var stations = Array.prototype.slice.call(document.querySelectorAll('[data-station]'));
     var links = Array.prototype.slice.call(document.querySelectorAll('.site-nav > a[href^="#"]'));
     var queued = false;
 
@@ -1011,6 +1031,16 @@
       var y = window.pageYOffset || root.scrollTop || 0;
       if (line) {
         line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ')';
+      }
+      var clear = stations.some(function (el) {
+        var box = el.getBoundingClientRect();
+        return box.top <= 60 && box.bottom > 60 && !(el.id === 'merch' && box.top < -120);
+      });
+      head.classList.toggle('is-clear', clear);
+      if (bar && hero) {
+        var last = finale ? finale.getBoundingClientRect() : null;
+        var busy = hero.getBoundingClientRect().bottom > window.innerHeight * 0.45 || (last && last.top < window.innerHeight * 0.5 && last.bottom > window.innerHeight * 0.5);
+        bar.classList.toggle('is-up', !busy);
       }
       var mark = window.innerHeight * 0.4;
       var current = '';
@@ -1044,61 +1074,351 @@
     paint();
   })();
 
-  /* Section headings: the red bar draws in once, when the heading arrives. */
-  (function () {
-    var heads = Array.prototype.slice.call(document.querySelectorAll('main h2'));
-    if (!('IntersectionObserver' in window)) {
-      heads.forEach(function (head) {
-        head.classList.add('is-in');
-      });
+  /* Towns: one choice, shared by the list, the map and the message. */
+  var studio = null;
+  var townPicked = 0;
+  var askPaint = null;
+  var towns = (config.studio && config.studio.map ? config.studio.map.towns : []).map(function (town) {
+    return town.n;
+  });
+
+  function pickTown(index, drive) {
+    if (!towns[index]) {
       return;
     }
-    var watcher = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-in');
-          watcher.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.6 });
-    heads.forEach(function (head) {
-      watcher.observe(head);
+    townPicked = index;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-town]'), function (button) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-town')) === String(index) ? 'true' : 'false');
     });
+    var name = document.getElementById('town-name');
+    var cta = document.getElementById('town-cta');
+    if (name && cta) {
+      name.textContent = towns[index];
+      if (config.text) {
+        cta.href = 'sms:' + config.text + '?&body=' + encodeURIComponent('Hi ' + config.owner + ", I'd like a quote for a car detail in " + towns[index] + '.');
+      }
+    }
+    var radio = document.querySelector('input[name="ask-town"][value="' + towns[index] + '"]');
+    if (radio && !radio.checked) {
+      radio.checked = true;
+      if (askPaint) {
+        askPaint();
+      }
+    }
+    if (studio && drive) {
+      studio.go(index);
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-town], [data-label]'), function (el) {
+    el.addEventListener('click', function () {
+      pickTown(parseInt(el.getAttribute('data-town') || el.getAttribute('data-label'), 10), true);
+    });
+  });
+
+  /* Three taps write the first message. */
+  (function () {
+    var box = document.getElementById('asker');
+    if (!box) {
+      return;
+    }
+    var text = document.getElementById('asker-text');
+    var sms = document.getElementById('asker-sms');
+    var mail = document.getElementById('asker-mail');
+
+    function value(name) {
+      var on = box.querySelector('input[name="' + name + '"]:checked');
+      return on ? on.value : '';
+    }
+
+    askPaint = function () {
+      var line = 'Hi ' + config.owner + ", I'd like a quote. " + value('ask-car') + ', ' + value('ask-job') + ', in ' + value('ask-town') + '.';
+      text.textContent = line;
+      if (sms) {
+        sms.href = 'sms:' + config.text + '?&body=' + encodeURIComponent(line);
+      }
+      if (mail) {
+        mail.href = 'mailto:' + config.email + '?subject=' + encodeURIComponent('Quote request') + '&body=' + encodeURIComponent(line);
+      }
+    };
+
+    box.addEventListener('change', function (event) {
+      askPaint();
+      if (event.target.name === 'ask-town') {
+        pickTown(towns.indexOf(event.target.value), true);
+      }
+    });
+    askPaint();
   })();
 
-  /* Hero light: follows a mouse; on touch screens it keeps its slow drift. */
+  /* The studio: the 3D scene behind the page. It is fetched after the page has loaded, and only
+     where it will run well. Until then, and everywhere else, stills of the same scene stand in. */
   (function () {
-    var hero = document.querySelector('.hero');
-    var light = document.querySelector('.hero__light');
-    if (!hero || !light || reduceMotion) {
+    var box = document.getElementById('studio');
+    var canvas = document.getElementById('studio-canvas');
+    if (!box || !canvas) {
       return;
     }
-    var queued = false;
-    var x = 0;
-    var y = 0;
-    hero.addEventListener('pointermove', function (event) {
-      if (event.pointerType && event.pointerType !== 'mouse') {
+    var setup = config.studio || {};
+    var wish = (/[?&]studio=(\w+)/.exec(window.location.search) || [])[1] || '';
+    var link = navigator.connection || {};
+    var able = typeof window.WebGL2RenderingContext !== 'undefined' && typeof window.DecompressionStream !== 'undefined' && !reduceMotion && !link.saveData && !/2g$/.test(link.effectiveType || '');
+    if (wish === 'off') {
+      able = false;
+    } else if (wish === 'force' || wish === 'manual') {
+      able = true;
+    }
+    var live = false;
+    var still = document.getElementById('studio-still');
+    var shown = 'hero';
+    var stations = Array.prototype.slice.call(document.querySelectorAll('[data-station]'));
+
+    function stationInView() {
+      var middle = window.innerHeight / 2;
+      for (var i = 0; i < stations.length; i++) {
+        var edge = stations[i].getBoundingClientRect();
+        if (edge.top <= middle && edge.bottom > middle) {
+          return stations[i].getAttribute('data-station');
+        }
+      }
+      return '';
+    }
+
+    var shade = document.getElementById('studio-shade');
+    var sides = { dirt: '1,0', wash: '0,1', polish: '1,0', beads: '0,1', inside: '1,0', done: '0,1', finale: '1,0' };
+
+    function shadeFor(name) {
+      var stacked = window.matchMedia && window.matchMedia('(max-aspect-ratio: 82/100), (max-width: 60rem) and (min-height: 32.01rem)').matches;
+      var side = (sides[name] || '0,0').split(',');
+      shade.style.setProperty('--sl', stacked ? 0 : side[0]);
+      shade.style.setProperty('--sr', stacked ? 0 : side[1]);
+      shade.style.setProperty('--sb', stacked && name !== 'cloth' ? (name === 'hero' ? 0.8 : 1) : 0);
+    }
+
+    function swapStill() {
+      if (live) {
         return;
       }
-      var box = hero.getBoundingClientRect();
-      x = event.clientX - box.left;
-      y = event.clientY - box.top;
-      if (!queued) {
+      var name = stationInView();
+      if (!name || name === shown || name === 'map') {
+        return;
+      }
+      shown = name;
+      shadeFor(name);
+      var next = new Image();
+      next.className = 'studio__still';
+      next.alt = '';
+      next.onload = function () {
+        if (shown !== name || live) {
+          return;
+        }
+        var old = still;
+        still = next;
+        box.insertBefore(next, canvas);
+        void next.offsetWidth;
+        next.classList.add('is-on');
+        window.setTimeout(function () {
+          if (old && old.parentNode && !old.id) {
+            old.parentNode.removeChild(old);
+          } else if (old) {
+            old.classList.remove('is-on');
+          }
+        }, 520);
+      };
+      next.src = setup.stills + name + (window.innerWidth / window.innerHeight < 0.82 ? '-tall' : '-wide') + '.webp' + setup.stillsV;
+      if (name === 'hero') {
+        next.id = 'studio-still';
+      }
+    }
+
+    var queued = false;
+    window.addEventListener('scroll', function () {
+      if (!live && !queued) {
         queued = true;
         window.requestAnimationFrame(function () {
           queued = false;
-          light.classList.add('is-tracking');
-          light.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+          swapStill();
         });
       }
-    });
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        hero.classList.toggle('is-off', !entries[0].isIntersecting);
-      }).observe(hero);
+    }, { passive: true });
+
+    /* Some sections are shorter without the studio. Whoever is reading keeps their place. */
+    function keepPlace(change) {
+      var middle = window.innerHeight / 2;
+      var blocks = document.querySelectorAll('.hero, .act, .services, .quote, .reviews, .reach, .merch, .finale, .contact__body, .site-foot');
+      var held = null;
+      var part = 0;
+      Array.prototype.forEach.call(blocks, function (block) {
+        var box = block.getBoundingClientRect();
+        if (box.height && box.top <= middle && box.bottom > middle) {
+          held = block;
+          part = (middle - box.top) / box.height;
+        }
+      });
+      change();
+      if (held && window.pageYOffset > 4) {
+        var now = held.getBoundingClientRect();
+        window.scrollTo({ top: window.pageYOffset + now.top + part * now.height - middle, behavior: 'instant' });
+      }
+    }
+
+    function without() {
+      live = false;
+      studio = null;
+      keepPlace(function () {
+        root.classList.remove('gl', 'is-wiping');
+        root.classList.add('no-gl');
+      });
+      shown = '';
+      swapStill();
+    }
+
+    if (!able) {
+      without();
+      return;
+    }
+
+    /* Wiping the dirt off. The ring from the badge is the cloth. */
+    var ring = document.getElementById('cloth-ring');
+    var hint = document.getElementById('wipe');
+    var hintText = document.getElementById('wipe-text');
+    var pad = document.getElementById('hero-pad');
+    var down = false;
+
+    function ringAt(x, y, on) {
+      ring.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      ring.classList.toggle('is-on', on);
+    }
+
+    if (pad) {
+      pad.addEventListener('pointerdown', function (event) {
+        if (!studio) {
+          return;
+        }
+        down = true;
+        studio.grab();
+        studio.lift();
+        if (event.pointerType !== 'mouse') {
+          studio.wipe(event.clientX, event.clientY);
+        }
+      });
+      pad.addEventListener('pointermove', function (event) {
+        if (!studio) {
+          return;
+        }
+        if (event.pointerType === 'mouse') {
+          var over = !studio.spotless() && studio.over(event.clientX, event.clientY);
+          root.classList.toggle('is-wiping', over);
+          ringAt(event.clientX, event.clientY, over);
+          if (over) {
+            studio.grab();
+            studio.wipe(event.clientX, event.clientY);
+          } else {
+            studio.lift();
+          }
+        } else if (down) {
+          studio.wipe(event.clientX, event.clientY);
+        }
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+        pad.addEventListener(type, function () {
+          down = false;
+          root.classList.remove('is-wiping');
+          ring.classList.remove('is-on');
+          if (studio) {
+            studio.lift();
+          }
+        });
+      });
+    }
+
+    var polish = document.getElementById('act-polish');
+    if (polish) {
+      ['pointermove', 'pointerdown'].forEach(function (type) {
+        polish.addEventListener(type, function () {
+          if (studio) {
+            studio.shine();
+          }
+        });
+      });
+    }
+
+    var colours = document.getElementById('colours');
+    if (colours) {
+      colours.addEventListener('change', function (event) {
+        var label = document.getElementById('colour-name');
+        if (label) {
+          label.textContent = event.target.parentNode.textContent.trim();
+        }
+        if (studio) {
+          studio.paint(event.target.value);
+        }
+      });
+    }
+
+    function begin() {
+      if (!window.DBJStage) {
+        without();
+        return;
+      }
+      var stage = window.DBJStage.start({
+        canvas: canvas,
+        base: setup.base,
+        v: setup.v,
+        map: setup.map,
+        manual: wish === 'manual',
+        force: wish === 'force',
+        shade: document.getElementById('studio-shade'),
+        labels: Array.prototype.slice.call(document.querySelectorAll('[data-label]')),
+        onReady: function () {
+          live = true;
+          studio = stage;
+          root.classList.remove('no-gl');
+          root.classList.add('gl');
+          if (townPicked) {
+            stage.go(townPicked);
+          }
+        },
+        onFail: without,
+        onGhost: function (at) {
+          if (at) {
+            ringAt(at[0], at[1], true);
+          } else {
+            ring.classList.remove('is-on');
+          }
+        },
+        onClean: function (part) {
+          hint.style.setProperty('--clean', part.toFixed(3));
+        },
+        onSpotless: function () {
+          root.classList.remove('is-wiping');
+          ring.classList.remove('is-on');
+          hintText.textContent = 'Good as new';
+        }
+      });
+      window.DBJ = stage;
+      stage.ready.catch(without);
+    }
+
+    function fetchStudio() {
+      var tag = document.createElement('script');
+      tag.src = setup.base + 'studio.js' + setup.v;
+      tag.async = true;
+      tag.onload = begin;
+      tag.onerror = without;
+      document.head.appendChild(tag);
+    }
+
+    if (document.readyState === 'complete') {
+      fetchStudio();
+    } else {
+      window.addEventListener('load', function () {
+        window.setTimeout(fetchStudio, 30);
+      });
     }
   })();
 
+  /* First paint of the form, menu and estimate. */
   render();
   renderPhotos();
   applySize(true);
