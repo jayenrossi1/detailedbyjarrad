@@ -97,7 +97,7 @@
     function pace(dt) { /* frame times decide the resolution, so slow devices stay smooth */
       if (manual || o.pixels) return; if (wait > 0) { wait--; return; } avg += (dt - avg) * 0.15;
       /* hopeless: go straight to the smallest picture, and if that is no better leave it to the stills */
-      if (dt > 0.11) { if (++awful > 3) { awful = 0; if (budget > floorPx || msaa > 2) { budget = floorPx; msaa = 2; refl = 0.34; drops += 2; resize(); wait = 3; } else fail(); return; } } else awful = 0;
+      if (dt > 0.11) { if (++awful > 3) { awful = 0; if (budget > floorPx || msaa > 2) { budget = floorPx; msaa = 2; refl = 0.34; drops += 2; resize(); wait = 3; } else if (!o.force) fail(); return; } } else awful = 0;
       /* a smaller picture made no difference: something else sets the pace (a phone in low power mode), so go back */
       if (judge > 0 && --judge === 0 && before < 0.037 && avg > before * 0.9) { capped = true; drops = 0; budget = was; resize(); return; }
       if (dt > (capped ? 0.042 : 0.026)) { slow += dt > 0.05 ? 3 : 1; quick = 0; } else { slow = Math.max(0, slow - 0.34); if (dt < 0.0185) quick++; }
