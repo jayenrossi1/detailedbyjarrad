@@ -15,21 +15,18 @@
       <button class="btn btn-ghost btn-sm" id="quote-open" type="button" aria-haspopup="dialog"><span id="quote-count">Quote (0)</span><span class="quote-total" id="quote-total" hidden></span></button>
     </nav>
   </div>
-  <div class="scroll-line" id="scroll-line" aria-hidden="true"></div>
 </header>
 
-<div class="studio" id="studio" aria-hidden="true">
-  <picture>
-    <source media="(max-aspect-ratio: 82/100)" srcset="img/stills/hero-tall.webp{{V}}" width="780" height="1688">
-    <img class="studio__still is-on" id="studio-still" src="img/stills/hero-wide.webp{{V}}" alt="" width="1600" height="900" fetchpriority="high" decoding="async">
-  </picture>
-  <canvas class="studio__canvas" id="studio-canvas"></canvas>
-  <div class="studio__shade" id="studio-shade"><i></i></div>
-</div>
-
 <main id="top">
-  <section class="hero" id="hero" data-station="hero" aria-labelledby="hero-name">
-    <div class="hero__pad" id="hero-pad" aria-hidden="true"></div>
+  <section class="hero" id="hero" aria-labelledby="hero-name">
+    <div class="scene" id="scene" aria-hidden="true">
+      <div class="scene__frame">
+        <picture>
+          <source media="(max-aspect-ratio: 72/100)" srcset="img/scene/hero-mid-dirty.webp{{V}}" width="1200" height="1400">
+          <img class="scene__img" id="scene-dirty" src="img/scene/hero-wide-dirty.webp{{V}}" alt="" width="1920" height="1080" fetchpriority="high" decoding="async">
+        </picture>
+      </div>
+    </div>
     <div class="hero__foot">
       <h1 class="nameplate" id="hero-name"><span class="nameplate__line">Detailed</span> <span class="nameplate__line">By Jarrad</span></h1>
       <div class="hero__row">
@@ -38,7 +35,7 @@
           {{HERO_RATING}}
         </div>
         <div class="hero__do">
-          <p class="wipe" id="wipe" aria-hidden="true"><svg class="wipe__ring" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" class="wipe__track"/><circle cx="24" cy="24" r="20" class="wipe__fill" id="wipe-fill" pathLength="100"/><circle cx="24" cy="24" r="15" class="wipe__inner"/></svg><span id="wipe-text">Wipe the dirt off</span></p>
+          <p class="wipe" id="wipe" aria-hidden="true"><svg class="wipe__ring" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" class="wipe__track"/><circle cx="24" cy="24" r="20" class="wipe__fill" pathLength="100"/><circle cx="24" cy="24" r="15" class="wipe__inner"/></svg><span id="wipe-text">Wipe the dirt off</span></p>
           <div class="actions">
             <a class="btn btn-primary" href="#quote">Get an estimate</a>
             {{HERO_CALL}}
@@ -49,10 +46,7 @@
     </div>
   </section>
 
-  <section class="story" id="work" aria-labelledby="work-title">
-    <h2 class="visually-hidden" id="work-title">{{STORY_TITLE}}</h2>
-    {{STORY}}
-  </section>
+  {{WORK}}
 
   <section class="services" id="services" aria-labelledby="services-title">
     <div class="wrap">
@@ -183,14 +177,20 @@
   {{MERCH}}
 
   <section class="contact" id="contact" aria-labelledby="contact-title">
-    <div class="finale" data-station="finale">
-      <div class="finale__copy">
-        <h2 id="contact-title">Contact {{OWNER}}</h2>
-        <p class="lead">Whichever suits you. {{OWNER}} replies to every message.</p>
-        <div class="actions">
-          {{FINALE_ACTIONS}}
+    <div class="meet">
+      <picture>
+        <source media="(max-width: 60rem)" srcset="img/scene/contact-tall.webp{{SCENE_V}}" width="1000" height="1100">
+        <img class="meet__img" src="img/scene/contact-wide.webp{{SCENE_V}}" alt="" width="1920" height="1000" loading="lazy" decoding="async">
+      </picture>
+      <div class="wrap meet__layout">
+        <div class="meet__copy">
+          <h2 id="contact-title">Contact {{OWNER}}</h2>
+          <p class="lead">Whichever suits you. {{OWNER}} replies to every message.</p>
+          <div class="actions">
+            {{FINALE_ACTIONS}}
+          </div>
+          {{FOOT_HOURS}}
         </div>
-        {{FOOT_HOURS}}
       </div>
     </div>
     <div class="contact__body">

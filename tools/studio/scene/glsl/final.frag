@@ -5,7 +5,7 @@ out vec4 o;
 uniform sampler2D uT, uBloom;
 uniform vec4 uFx;                     /* exposure, bloom, vignette, fade to black */
 uniform vec2 uSize;
-uniform float uTime, uWhite;
+uniform float uTime, uWhite, uCut;
 uniform vec4 uFlare[2];                /* headlights into the lens: x, y, strength, size */
 vec3 film(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main() {
@@ -19,5 +19,5 @@ void main() {
   c = mix(c, vec3(1.), uWhite);
   float n = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61., vec2(12.9898, 78.233))) * 43758.5453);
   c += (n - .5) * (1.6 / 255. + .010 * (1. - c.g) * step(.004, c.r + c.g + c.b));
-  o = vec4(c * uFx.w, 1.);
+  o = vec4(uCut > 1.5 ? vec3(textureLod(uT, vU, 0.).a) : c * uFx.w, 1.);
 }

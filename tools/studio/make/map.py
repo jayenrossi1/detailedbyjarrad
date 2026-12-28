@@ -2,7 +2,7 @@
 floor of the scene, a small SVG for browsers without it, and the graph the ute drives on."""
 import json, math, heapq, pathlib, subprocess, tempfile
 import numpy as np, cv2
-SITE = pathlib.Path(__file__).resolve().parents[3]
+SITE = pathlib.Path(__file__).resolve().parents[1]
 TOWNS = {'Atherton': (-17.2686, 145.4753), 'Mareeba': (-16.9966, 145.4236), 'Malanda': (-17.3519, 145.5950), 'Yungaburra': (-17.2706, 145.5833), 'Herberton': (-17.3833, 145.3833), 'Kuranda': (-16.8194, 145.6379), 'Ravenshoe': (-17.6050, 145.4833), 'Millaa Millaa': (-17.5117, 145.6128)}
 # Main roads as lists of points; bends between towns are approximate.
 R = [
@@ -56,4 +56,4 @@ enc = np.clip(np.sqrt(np.clip(best, 0, 6) / 6), 0, 1); img = np.zeros((H, W, 3),
 cv2.imwrite(str(SITE / 'assets/map.png'), img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 def rnd(v): return round(float(v), 2)
 meta = {'s': S, 'lo': [rnd(lo[0]), rnd(lo[1])], 'size': [rnd(size[0]), rnd(size[1])], 'towns': [{'n': n, 'x': rnd(xy(n)[0]), 'y': rnd(xy(n)[1])} for n in names], 'roads': [{'a': r['a'], 'b': r['b'], 'p': [rnd(v) for q in curve([xy(k) for k in R[i]], 1.1)[0] for v in q]} for i, r in enumerate(roads)]}
-(SITE / '_src/map.json').write_text(json.dumps(meta, separators=(',', ':'))); print('png', (SITE / 'assets/map.png').stat().st_size, 'json', len(json.dumps(meta, separators=(',', ':'))))
+(SITE / 'assets/map.json').write_text(json.dumps(meta, separators=(',', ':'))); print('png', (SITE / 'assets/map.png').stat().st_size, 'json', len(json.dumps(meta, separators=(',', ':'))))

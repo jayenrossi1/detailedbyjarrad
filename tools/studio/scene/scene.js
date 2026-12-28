@@ -1,6 +1,6 @@
 /* Detailed By Jarrad: the studio.
    A small WebGL2 renderer written for one job: the ute from the badge, its dirt, and its shine.
-   No libraries. The page works without it; this file only loads once the page is up. */
+   No libraries. It is not part of the website: tools/studio/make/pictures.py uses it to take the pictures. */
 (function () {
   'use strict';
 
@@ -171,9 +171,9 @@
         P = use('ute'); common(P, S); textures(P); set(P, 'uEye', [e[0], e[1], -e[2]]); parts(P, S, cam.vp, -1, 1, false); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, R.refl.t); gl.generateMipmap(gl.TEXTURE_2D);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, R.ms ? R.ms.f : R.main.f); gl.viewport(0, 0, R.w, R.h); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST); gl.frontFace(gl.CCW); gl.disable(gl.CULL_FACE); P = use('bg'); common(P, S); var x = cam.v.x, y = cam.v.y, z = cam.v.z, m = cam.p; set(P, 'uEyeW', cam.eye); set(P, 'uRx', [x[0] / m[0], x[1] / m[0], x[2] / m[0]]); set(P, 'uRy', [y[0] / m[5], y[1] / m[5], y[2] / m[5]]); set(P, 'uRz', [0, 1, 2].map(function (q) { return x[q] * m[8] / m[0] + y[q] * m[9] / m[5] - z[q]; })); full(P);
+      gl.disable(gl.DEPTH_TEST); gl.frontFace(gl.CCW); gl.disable(gl.CULL_FACE); if (S.cut) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else { P = use('bg'); common(P, S); var x = cam.v.x, y = cam.v.y, z = cam.v.z, m = cam.p; set(P, 'uEyeW', cam.eye); set(P, 'uRx', [x[0] / m[0], x[1] / m[0], x[2] / m[0]]); set(P, 'uRy', [y[0] / m[5], y[1] / m[5], y[2] / m[5]]); set(P, 'uRz', [0, 1, 2].map(function (q) { return x[q] * m[8] / m[0] + y[q] * m[9] / m[5] - z[q]; })); full(P); }
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); P = use('ute'); common(P, S); textures(P); set(P, 'uEye', e); parts(P, S, cam.vp, 1, S.lod ? 1 : 0, false);
-      gl.disable(gl.CULL_FACE); P = use('floor'); common(P, S); set(P, 'uVP', cam.vp); set(P, 'uEyeW', cam.eye); set(P, 'uC', S.floorC || [0, 0]); set(P, 'uRes', [R.w, R.h]); set(P, 'uHasRefl', R.refl && S.refl !== false ? 1 : 0); ['uTopC', 'uNearC', 'uFarC', 'uFrontC'].forEach(function (k) { var f = S.floorLamps === undefined ? 0.06 : S.floorLamps; set(P, k, [S[k][0] * f, S[k][1] * f, S[k][2] * f]); }); bind(P, 'uNoise', 0, T.noise); bind(P, 'uFloorMap', 1, T.floor); bind(P, 'uRefl', 5, R.refl ? R.refl.t : T.black); bind(P, 'uMap', 6, T.map || T.black); set(P, 'uMapK', S.uMapK || [0, 0, 1, 1]); if (S.uMapK && S.uMapK[0] > 0) { set(P, 'uMapT', S.uMapT); set(P, 'uMapS', S.uMapS); set(P, 'uTown[0]', S.uTown); } full(P);
+      gl.disable(gl.CULL_FACE); if (!S.cut) { P = use('floor'); common(P, S); set(P, 'uVP', cam.vp); set(P, 'uEyeW', cam.eye); set(P, 'uC', S.floorC || [0, 0]); set(P, 'uRes', [R.w, R.h]); set(P, 'uHasRefl', R.refl && S.refl !== false ? 1 : 0); ['uTopC', 'uNearC', 'uFarC', 'uFrontC'].forEach(function (k) { var f = S.floorLamps === undefined ? 0.06 : S.floorLamps; set(P, k, [S[k][0] * f, S[k][1] * f, S[k][2] * f]); }); bind(P, 'uNoise', 0, T.noise); bind(P, 'uFloorMap', 1, T.floor); bind(P, 'uRefl', 5, R.refl ? R.refl.t : T.black); bind(P, 'uMap', 6, T.map || T.black); set(P, 'uMapK', S.uMapK || [0, 0, 1, 1]); if (S.uMapK && S.uMapK[0] > 0) { set(P, 'uMapT', S.uMapT); set(P, 'uMapS', S.uMapS); set(P, 'uTown[0]', S.uTown); } full(P); }
       gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); P = use('glass'); common(P, S); textures(P); set(P, 'uEye', e); gl.cullFace(gl.FRONT); parts(P, S, cam.vp, 1, 0, true); gl.cullFace(gl.BACK); parts(P, S, cam.vp, 1, 0, true); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.frontFace(gl.CCW);
       finish(S);
     };
@@ -182,7 +182,7 @@
       if (R.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.main.f); gl.blitFramebuffer(0, 0, R.w, R.h, 0, 0, R.w, R.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
       P = use('down'); var src = R.main; for (i = 0; i < R.bloom.length; i++) { var b = R.bloom[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); bind(P, 'uT', 0, src.t); set(P, 'uPx', [1 / src.w, 1 / src.h]); set(P, 'uFirst', i ? 0 : 1); full(P); src = b; }
       P = use('up'); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (i = R.bloom.length - 1; i > 0; i--) { var d = R.bloom[i - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); bind(P, 'uT', 0, R.bloom[i].t); set(P, 'uPx', [1 / R.bloom[i].w, 1 / R.bloom[i].h]); set(P, 'uK', 0.82); full(P); } gl.disable(gl.BLEND);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.cw, R.ch); P = use('final'); bind(P, 'uT', 0, R.main.t); bind(P, 'uBloom', 1, R.bloom[0].t); set(P, 'uFx', S.uFx); set(P, 'uFlare[0]', S.uFlare || [0, 0, 0, 1, 0, 0, 0, 1]); set(P, 'uSize', [R.cw, R.ch]); set(P, 'uTime', S.uTime); set(P, 'uWhite', S.uWhite || 0); full(P);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.cw, R.ch); P = use('final'); bind(P, 'uT', 0, R.main.t); bind(P, 'uBloom', 1, R.bloom[0].t); set(P, 'uFx', S.uFx); set(P, 'uFlare[0]', S.uFlare || [0, 0, 0, 1, 0, 0, 0, 1]); set(P, 'uSize', [R.cw, R.ch]); set(P, 'uTime', S.uTime); set(P, 'uWhite', S.uWhite || 0); set(P, 'uCut', S.cut || 0); full(P);
     }
     /* the draped print behind the clothing */
     api.cloth = function (S) {

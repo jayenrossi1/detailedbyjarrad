@@ -2,7 +2,7 @@
 """Checks for the Detailed By Jarrad site. Needs Playwright and Google Chrome.
 
     python3 tools/tests/site.py            everything
-    python3 tools/tests/site.py cart       one group: page, towns, reviews, cart, quote, sizes, plain
+    python3 tools/tests/site.py cart       one group: page, wipe, towns, reviews, cart, quote, sizes, plain
 
 The quote group builds a copy of the site with packages switched on, so the hidden
 services list and quote form stay tested while they are off.
@@ -86,37 +86,53 @@ def group_page(b, url):
         pg.keyboard.press('Tab'); seen.append(pg.evaluate("() => { const e = document.activeElement, s = getComputedStyle(e); return [e.className || e.id || e.tagName, s.outlineStyle !== 'none' || e.matches('input')]; }"))
     check('page: focus can be seen', all(s[1] for s in seen), [s for s in seen if not s[1]])
     pg.context.close()
-    # the hand over from 3D to stills keeps the reader's place
-    pg = fresh(b, url + '?studio=force'); pg.wait_for_function("document.documentElement.classList.contains('gl')", timeout=60000)
-    for spot in ('#act-inside', '#reviews', '#areas', '#merch', '.contact__body', '.site-foot'):
-        pg.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); window.scrollTo(0, scrollY + r.top + r.height * .3 - innerHeight / 2); }", spot); before = pg.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return (innerHeight / 2 - r.top) / r.height; }", spot)
-        pg.evaluate('DBJ.stop()')
-        after = pg.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return (innerHeight / 2 - r.top) / r.height; }", spot)
-        check(f'hand over: {spot} stays put', abs(before - after) < .02 and pg.evaluate("document.documentElement.classList.contains('no-gl')"), (before, after)); pg.evaluate("document.documentElement.className = 'js gl'")
+    pg = fresh(b, url); lost = []
+    pg.on('response', lambda r: lost.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url and 'favicon' not in r.url else None)
+    pg.evaluate("async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } }"); pg.wait_for_timeout(500)
+    broken = pg.evaluate("() => [...document.images].filter(i => i.checkVisibility() && !(i.complete && i.naturalWidth)).map(i => i.src)")
+    check('page: every picture loads', not broken and not lost, broken + lost)
+    check('page: every picture has a description or is marked as decoration', pg.evaluate("() => [...document.images].every(i => i.hasAttribute('alt'))"))
+    weight = pg.evaluate("() => performance.getEntriesByType('resource').filter(r => r.name.includes('/img/')).reduce((s, r) => s + r.encodedBodySize, 0)")
+    check('page: all pictures together stay under 900 KB', 0 < weight < 900000, weight)
+    moving = pg.evaluate("() => document.getAnimations().length")
+    check('page: nothing moves by itself', moving == 0, moving)
+    check('page: about ten screens long at most', pg.evaluate('document.documentElement.scrollHeight / innerHeight') < 10, pg.evaluate('document.documentElement.scrollHeight / innerHeight'))
     pg.context.close()
-    # the stand-in for browsers without 3D
-    pg = fresh(b, url + '?studio=off')
-    check('plain 3D: falls back to stills', pg.evaluate("document.documentElement.classList.contains('no-gl')"))
-    pg.evaluate("document.querySelector('#act-wash').scrollIntoView()"); pg.wait_for_timeout(1300)
-    check('plain 3D: still follows the story', 'wash' in pg.evaluate("[...document.querySelectorAll('.studio__still.is-on')].pop().src"), pg.evaluate("[...document.querySelectorAll('.studio__still.is-on')].map(i => i.src)"))
-    check('plain 3D: hints that need it are hidden', not pg.locator('.act__hint').first.is_visible() and not pg.is_visible('#colours'))
-    pg.evaluate("document.querySelector('#areas').scrollIntoView()"); pg.wait_for_timeout(200)
-    check('plain 3D: a drawn map takes over', pg.is_visible('.reach__map'))
-    pg.context.close()
+
+
+def group_wipe(b, url):
+    part = lambda pg: float(pg.evaluate("document.getElementById('wipe').style.getPropertyValue('--clean')") or 0)
+    pg = fresh(b, url, 1440, 810); pg.wait_for_selector('.scene__frame canvas', state='attached', timeout=8000); check('wipe: starts dirty', part(pg) == 0)
+    pg.mouse.move(150, 200); check('wipe: the cloth only shows over the ute', 'is-on' not in pg.evaluate("document.getElementById('cloth-ring').className"))
+    pg.mouse.move(640, 400); pg.mouse.move(660, 400); check('wipe: the cloth follows the mouse on the ute', 'is-on' in pg.evaluate("document.getElementById('cloth-ring').className"))
+    for row, y in enumerate(range(255, 600, 46)):
+        xs = list(range(420, 980, 40))
+        for x in (xs if row % 2 == 0 else xs[::-1]): pg.mouse.move(x, y, steps=2)
+    pg.wait_for_timeout(700); check('wipe: comes clean with a mouse', pg.inner_text('#wipe-text') == 'Good as new', part(pg))
+    check('wipe: no dirt left', pg.evaluate("getComputedStyle(document.querySelector('.scene__frame canvas')).opacity") == '0'); check('wipe: buttons still work over the picture', pg.evaluate("() => { const r = document.querySelector('.hero .btn-primary').getBoundingClientRect(); return document.elementFromPoint(r.x + 20, r.y + 20).closest('a') !== null; }")); check('wipe: no script errors', not pg.errors, pg.errors); pg.context.close()
+    pg = fresh(b, url, 390, 844, has_touch=True, is_mobile=True); pg.wait_for_selector('.scene__frame canvas', state='attached', timeout=8000); c = pg.context.new_cdp_session(pg)
+    def drag(points):
+        c.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': points[0][0], 'y': points[0][1]}]})
+        for x, y in points[1:]: c.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(12)
+        c.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(100)
+    drag([(40 + i * 14, 300) for i in range(23)]); check('wipe: a finger sideways wipes and does not scroll', part(pg) > .2 and pg.evaluate('scrollY') == 0, (part(pg), pg.evaluate('scrollY')))
+    drag([(200, 700 - i * 16) for i in range(26)]); pg.wait_for_timeout(600); check('wipe: a finger up scrolls', pg.evaluate('scrollY') > 100, pg.evaluate('scrollY')); pg.context.close()
 
 
 def group_towns(b, url):
-    pg = fresh(b, url + '?studio=off')
+    pg = fresh(b, url)
     towns = json.loads((ROOT / 'data.json').read_text())['suburbs']
-    labels = pg.locator('#town-list button').all_inner_texts()
+    labels = pg.locator('[data-town]').all_inner_texts()
     check('towns: all eight listed', sorted(t.upper() for t in labels) == sorted(t.upper() for t in towns), labels)
     for t in ('Malanda', 'Millaa Millaa'):
-        pg.click(f'#town-list button:has-text("{t}")')
+        pg.click(f'[data-town]:has-text("{t}")')
         number, body = sms(pg.get_attribute('#town-cta', 'href'))
         check(f'towns: {t} goes into the message', number == 'sms:0407530046' and body == f"Hi Jarrad, I'd like a quote for a car detail in {t}.", body)
         check(f'towns: {t} shows on the button', pg.inner_text('#town-cta') == f'Text Jarrad from {t}', pg.inner_text('#town-cta'))
         check(f'towns: {t} carries to the message builder', pg.evaluate("document.querySelector('input[name=ask-town]:checked').value") == t)
-        check(f'towns: only {t} is marked', pg.locator('#town-list button[aria-pressed="true"]').all_inner_texts() == [t.upper()] or pg.locator('#town-list button[aria-pressed="true"]').count() == 1)
+        check(f'towns: only {t} is marked', pg.locator('[data-town][aria-pressed="true"]').count() == 1)
+        gap = pg.evaluate("() => { const u = document.getElementById('map-ute').getBoundingClientRect(), b = document.querySelector('[data-town][aria-pressed=true]').getBoundingClientRect(); return [u.left - b.right, b.left - u.right, u.top - b.bottom, b.top - u.bottom]; }")
+        check(f'towns: the ute parks at {t}', max(gap) < 0, gap)
     for text in ('Small car', 'Inside', 'Kuranda'):
         pg.locator('.pill').filter(has_text=re.compile(f'^{text}$')).locator('input').click()
     want = "Hi Jarrad, I'd like a quote. Small car, inside, in Kuranda."
@@ -134,14 +150,13 @@ def group_towns(b, url):
 def group_reviews(b, url):
     items = json.loads((ROOT / 'reviews.json').read_text())['items']
     for w, h in ((1440, 900), (390, 844)):
-        pg = fresh(b, url + '?studio=off', w, h)
+        pg = fresh(b, url, w, h)
         pg.evaluate("document.querySelector('#reviews-track').scrollIntoView({block:'center'})"); pg.wait_for_timeout(700)
         check(f'reviews {w}: all {len(items)} are there, word for word', pg.locator('.review blockquote').all_text_contents() == [r['text'] for r in items])
         check(f'reviews {w}: starts at 1', pg.inner_text('#reviews-count') == f'1 of {len(items)}', pg.inner_text('#reviews-count'))
         check(f'reviews {w}: previous is off at the start', pg.is_disabled('#reviews-prev'))
         pg.click('#reviews-next'); pg.wait_for_timeout(900)
         check(f'reviews {w}: next shows the second', pg.inner_text('#reviews-count') == f'2 of {len(items)}', pg.inner_text('#reviews-count'))
-        check(f'reviews {w}: light lands on the one in view', pg.evaluate("[...document.querySelectorAll('.review')].findIndex(e => e.classList.contains('is-live'))") == 1)
         pg.evaluate("() => { const t = document.getElementById('reviews-track'); t.scrollLeft = t.scrollWidth; }"); pg.wait_for_timeout(700)
         check(f'reviews {w}: can reach the last', pg.inner_text('#reviews-count') == f'{len(items)} of {len(items)}' and pg.is_disabled('#reviews-next'), pg.inner_text('#reviews-count'))
         cut = pg.evaluate("() => [...document.querySelectorAll('.review')].filter(e => e.scrollWidth > e.clientWidth + 1).length")
@@ -151,7 +166,7 @@ def group_reviews(b, url):
 
 def group_cart(b, url):
     for w, h in ((1440, 900), (390, 844)):
-        pg = fresh(b, url + '?studio=off', w, h); n = f'cart {w}: '
+        pg = fresh(b, url, w, h); n = f'cart {w}: '
         check(n + 'hidden while empty', not pg.is_visible('#cart-fab'))
         tee = pg.locator('[data-product="tee"]'); hoodie = pg.locator('[data-product="hoodie"]')
         tee.locator('.product__add').click(); check(n + 'asks for a size first', 'size' in tee.locator('.product__msg').inner_text().lower())
@@ -187,7 +202,7 @@ def group_quote(b, _):
     subprocess.run([sys.executable, 'build.py'], cwd=copy, check=True, capture_output=True)
     server, url = serve(copy)
     for w, h in ((1440, 900), (390, 844)):
-        pg = fresh(b, url + '?studio=off', w, h); n = f'quote {w}: '
+        pg = fresh(b, url, w, h); n = f'quote {w}: '
         check(n + 'services show when switched on', pg.is_visible('#services') and pg.is_visible('#quote'))
         check(n + 'hero button is an estimate again', pg.inner_text('.hero .btn-primary') == 'Get an estimate')
         check(n + 'no sideways scroll', pg.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0)
@@ -226,20 +241,18 @@ def group_quote(b, _):
 
 def group_sizes(b, url):
     for w, h in ((320, 568), (360, 640), (375, 667), (390, 844), (430, 932), (600, 960), (768, 1024), (820, 1180), (844, 390), (932, 430), (1024, 768), (1024, 1366), (1180, 820), (1280, 720), (1366, 768), (1440, 900), (1920, 1080), (2560, 1440)):
-        pg = fresh(b, url + '?studio=off', w, h)
-        for mode in ('stills', '3D'):   # the layout differs a little between the two
-            n = f'{w}x{h} {mode}: '
-            if mode == '3D': pg.evaluate("document.documentElement.className = 'js gl'")
-            check(n + 'no sideways scroll', pg.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0, pg.evaluate('document.documentElement.scrollWidth'))
-            over = pg.evaluate("""() => { const out = [], W = innerWidth; document.querySelectorAll('main *, footer *, header *').forEach(e => { if (!e.checkVisibility() || e.closest('.reviews__track, .studio, .town-labels, .visually-hidden, svg')) return; const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1.5 || r.left < -1.5) && !e.closest('[aria-hidden=true]')) out.push((e.className || e.tagName) + ' ' + Math.round(r.left) + ' ' + Math.round(r.right)); }); return out.slice(0, 5); }""")
-            check(n + 'nothing runs off the edge', not over, over)
-            hero = pg.evaluate("""() => { const v = s => document.querySelector(s).getBoundingClientRect(), H = innerHeight; return { name: [v('.nameplate').left, v('.nameplate').right, v('.nameplate').bottom], btn: v('.hero .btn-primary').bottom, call: v('.hero .btn-call').bottom, head: v('.site-head').bottom, top: Math.min(v('.nameplate').top, v('.hero__row').top), H }; }""")
-            check(n + 'name and both buttons are on the first screen', hero['btn'] <= hero['H'] + 1 and hero['call'] <= hero['H'] + 1 and hero['name'][2] <= hero['H'] + 1, hero)
-            check(n + 'hero words clear the menu', hero['top'] >= hero['head'] - 2, hero)
-            clash = pg.evaluate("""() => { const bad = []; document.querySelectorAll('.act, .reach, .finale').forEach(s => { const pin = s.querySelector('.act__pin, .reach__pin') || s, c = s.querySelector('.act__copy, .reach__copy, .finale__copy'); const top = c.offsetTop, bottom = top + c.offsetHeight; if (top < document.querySelector('.site-head').offsetHeight - 6 || bottom > pin.offsetHeight + 1) bad.push((s.id || s.className) + ' ' + top + ' ' + bottom + ' of ' + pin.offsetHeight); }); return bad; }""")
-            check(n + 'story words fit their screens', not clash, clash)
-            small = pg.evaluate("""() => [...document.querySelectorAll('main a, main button, .site-head a, footer a')].filter(e => { if (!e.checkVisibility() || e.closest('p') && !e.closest('.hero__alt') || e.closest('.skip-link')) return false; const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 40); }).map(e => (e.className || e.innerText).slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().height))""")
-            check(n + 'touch targets are big enough', not small, small[:5])
+        pg = fresh(b, url, w, h)
+        n = f'{w}x{h}: '
+        check(n + 'no sideways scroll', pg.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0, pg.evaluate('document.documentElement.scrollWidth'))
+        over = pg.evaluate("""() => { const out = [], W = innerWidth; document.querySelectorAll('main *, footer *, header *').forEach(e => { if (!e.checkVisibility() || e.closest('.reviews__track, .scene, .visually-hidden, svg')) return; const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1.5 || r.left < -1.5) && !e.closest('[aria-hidden=true]')) out.push((e.className || e.tagName) + ' ' + Math.round(r.left) + ' ' + Math.round(r.right)); }); return out.slice(0, 5); }""")
+        check(n + 'nothing runs off the edge', not over, over)
+        hero = pg.evaluate("""() => { const v = s => document.querySelector(s).getBoundingClientRect(), H = innerHeight; return { name: [v('.nameplate').left, v('.nameplate').right, v('.nameplate').bottom], btn: v('.hero .btn-primary').bottom, call: v('.hero .btn-call').bottom, head: v('.site-head').bottom, top: Math.min(v('.nameplate').top, v('.hero__say').top), H }; }""")
+        check(n + 'name and both buttons are on the first screen', hero['btn'] <= hero['H'] + 1 and hero['call'] <= hero['H'] + 1 and hero['name'][2] <= hero['H'] + 1, hero)
+        check(n + 'hero words clear the menu', hero['top'] >= hero['head'] - 2, hero)
+        names = pg.evaluate("""() => { const r = [...document.querySelectorAll('.town span')].map(e => [e.innerText, e.getBoundingClientRect()]), bad = []; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a[1].left < b[1].right && b[1].left < a[1].right && a[1].top < b[1].bottom && b[1].top < a[1].bottom) bad.push(a[0] + ' / ' + b[0]); })); return bad; }""")
+        check(n + 'town names do not collide', not names, names)
+        small = pg.evaluate("""() => [...document.querySelectorAll('main a, main button, .site-head a, footer a')].filter(e => { if (!e.checkVisibility() || e.closest('p') && !e.closest('.hero__alt') || e.closest('.skip-link')) return false; const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 40); }).map(e => (e.className || e.innerText).slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().height))""")
+        check(n + 'touch targets are big enough', not small, small[:5])
         pg.context.close()
 
 
@@ -247,20 +260,19 @@ def group_plain(b, url):
     ctx = b.new_context(viewport={'width': 1280, 'height': 800}, java_script_enabled=False); pg = ctx.new_page(); pg.goto(url, wait_until='load')
     text = pg.content()
     check('no script: reviews, towns and contact are in the page', all(t in text for t in ('Jarrod exhibited remarkable', 'Millaa Millaa', 'detailedbyjarrad', 'tel:0407530046')))
-    check('no script: hero picture is there', 'hero-wide.webp' in text)
+    check('no script: hero picture is there', 'hero-wide-dirty.webp' in text)
     ctx.close()
     ctx = b.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce'); pg = ctx.new_page(); pg.goto(url, wait_until='load'); pg.wait_for_timeout(500)
-    check('less motion: stills instead of the moving scene', pg.evaluate("document.documentElement.classList.contains('no-gl')"))
-    check('less motion: studio is not downloaded', not pg.evaluate("performance.getEntriesByType('resource').some(r => /studio\\.js|ute\\.bin/.test(r.name))"))
+    check('less motion: transitions are off', pg.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration") in ('0s', ''), pg.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration"))
     ctx.close()
 
 
-GROUPS = {'page': group_page, 'towns': group_towns, 'reviews': group_reviews, 'cart': group_cart, 'quote': group_quote, 'sizes': group_sizes, 'plain': group_plain}
+GROUPS = {'page': group_page, 'wipe': group_wipe, 'towns': group_towns, 'reviews': group_reviews, 'cart': group_cart, 'quote': group_quote, 'sizes': group_sizes, 'plain': group_plain}
 
 if __name__ == '__main__':
     pick = sys.argv[1:] or list(GROUPS); server, url = serve(ROOT)
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run'])
+        browser = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run'])
         for g in pick:
             before = len(results)
             try: GROUPS[g](browser, url)

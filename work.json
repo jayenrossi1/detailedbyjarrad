@@ -1,0 +1,32 @@
+{
+  "_note": "The words of the work section. Pictures live in img/scene and are made by tools/studio/make/pictures.py. Swap in real photos of Jarrad's work here when there are some.",
+  "title": "The work",
+  "lead": "Washed, polished, protected and cleaned inside. All at your place.",
+  "feature": {
+    "title": "Swirls out, shine in",
+    "text": "Left of the tape is polished. Right of it is still waiting.",
+    "image": "polish-wide",
+    "image_small": "polish-tall",
+    "alt": "A black bonnet with red tape down the middle. One side is a mirror, the other is covered in fine scratches."
+  },
+  "jobs": [
+    {
+      "title": "Washed by hand",
+      "text": "Hand wash and paint decontamination. Wheels and glass cleaned.",
+      "image": "wash",
+      "alt": "A white ute covered in suds, with red dirt still on the part that has not been washed."
+    },
+    {
+      "title": "Rain beads and runs off",
+      "text": "Polish and paint protection for lasting gloss, and paint that is easier to wash.",
+      "image": "beads",
+      "alt": "Beads of water standing on a glossy black bonnet."
+    },
+    {
+      "title": "Inside gets the same care",
+      "text": "Carpets, mats and seats vacuumed and shampooed. Dash, console and trims cleaned.",
+      "image": "inside",
+      "alt": "Clean seats seen through the open light of a white ute's window."
+    }
+  ]
+}

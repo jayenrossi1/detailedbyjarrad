@@ -44,7 +44,7 @@ void main() {
     vec2 w = mat2(uMapT.x, uMapT.y, -uMapT.y, uMapT.x) * vW + uMapT.zw, uv = (w - uMapS.xy) * uMapS.zw; vec3 e = vec3(0.); float px = length(fwidth(w)) * .7, far = exp(-dist / uMapK.z);
     if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) {
       vec2 t = texture(uMap, uv).rg; float d = t.r * t.r * 6., hw = uMapK.w, lw = max(px, .02);
-      float core = (1. - smoothstep(hw - lw, hw + lw, d)) * min(1., hw * 2. / lw), run = fract(t.g * 7. - uMapK.y), pulse = smoothstep(.86, 1., run) * smoothstep(1., .995, run);
+      float core = (1. - smoothstep(hw - lw, hw + lw, d)) * min(1., hw * 2. / lw), run = fract(t.g * 7. - uMapK.y), pulse = uMapK.y < 0. ? 0. : smoothstep(.86, 1., run) * smoothstep(1., .995, run);
       e += vec3(5.2, .03, .035) * core * (.55 + 1.6 * pulse) + vec3(5., 4.6, 4.6) * core * pulse * .5 + vec3(1., .006, .008) * (.34 * exp(-d * 2.6) + .10 * exp(-d * .8)) * smoothstep(1., .55, t.r);
     }
     for (int i = 0; i < 8; i++) { float d = length(w - uTown[i].xy), k = uTown[i].z, r = 1.15 + .55 * k, lw = max(px, .015); if (d > 7.) continue;

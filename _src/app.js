@@ -1,6 +1,5 @@
 /* Detailed By Jarrad: menu picks, instant estimate, photo dropbox, quote form, cart,
-   the message builder, and the switch that brings the studio in once the page is up.
-   No dependencies. */
+   the message builder, the town map, and wiping the dirt off the ute. No dependencies. */
 (function () {
   'use strict';
 
@@ -958,16 +957,6 @@
     }
     var cards = track.children;
     var queued = false;
-    var seen = !('IntersectionObserver' in window);
-    if (!seen) {
-      new IntersectionObserver(function (entries, watcher) {
-        if (entries[0].isIntersecting) {
-          seen = true;
-          watcher.disconnect();
-          paint();
-        }
-      }, { threshold: 0.35 }).observe(track);
-    }
 
     function metrics() {
       var style = window.getComputedStyle(track);
@@ -985,9 +974,6 @@
       var first = atEnd ? Math.max(1, total - m.visible + 1) : Math.min(total, Math.floor((track.scrollLeft + m.step / 2) / m.step) + 1);
       var last = Math.min(total, first + m.visible - 1);
       count.textContent = (first === last ? first : first + ' to ' + last) + ' of ' + total;
-      for (var i = 0; i < total; i++) {
-        cards[i].classList.toggle('is-live', seen && i >= first - 1 && i < last);
-      }
       prev.disabled = track.scrollLeft < 4;
       next.disabled = atEnd;
     }
@@ -1013,34 +999,21 @@
     paint();
   })();
 
-  /* Header: reading progress, the section in view, and whether the studio is behind it.
-     The phone bar rises once the buttons in the hero have gone, and steps aside for the last stop. */
+  /* Header: the section in view, and whether the hero is behind it. The phone bar rises once
+     the buttons in the hero have gone. */
   (function () {
     var head = document.getElementById('site-head');
-    var line = document.getElementById('scroll-line');
     var bar = document.getElementById('sticky-bar');
     var hero = document.getElementById('hero');
-    var finale = document.querySelector('.finale');
-    var stations = Array.prototype.slice.call(document.querySelectorAll('[data-station]'));
     var links = Array.prototype.slice.call(document.querySelectorAll('.site-nav > a[href^="#"]'));
     var queued = false;
 
     function paint() {
       queued = false;
-      var max = root.scrollHeight - window.innerHeight;
-      var y = window.pageYOffset || root.scrollTop || 0;
-      if (line) {
-        line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ')';
-      }
-      var clear = stations.some(function (el) {
-        var box = el.getBoundingClientRect();
-        return box.top <= 60 && box.bottom > 60 && !(el.id === 'merch' && box.top < -120);
-      });
-      head.classList.toggle('is-clear', clear);
-      if (bar && hero) {
-        var last = finale ? finale.getBoundingClientRect() : null;
-        var busy = hero.getBoundingClientRect().bottom > window.innerHeight * 0.45 || (last && last.top < window.innerHeight * 0.5 && last.bottom > window.innerHeight * 0.5);
-        bar.classList.toggle('is-up', !busy);
+      var heroEnd = hero ? hero.getBoundingClientRect().bottom : 0;
+      head.classList.toggle('is-clear', heroEnd > 60);
+      if (bar) {
+        bar.classList.toggle('is-up', heroEnd < window.innerHeight * 0.45);
       }
       var mark = window.innerHeight * 0.4;
       var current = '';
@@ -1074,45 +1047,43 @@
     paint();
   })();
 
-  /* Towns: one choice, shared by the list, the map and the message. */
-  var studio = null;
-  var townPicked = 0;
+  /* Towns: one choice, shared by the map, its button and the message. */
+  var towns = config.towns || [];
   var askPaint = null;
-  var towns = (config.studio && config.studio.map ? config.studio.map.towns : []).map(function (town) {
-    return town.n;
-  });
 
-  function pickTown(index, drive) {
-    if (!towns[index]) {
+  function pickTown(index) {
+    var town = towns[index];
+    if (!town) {
       return;
     }
-    townPicked = index;
     Array.prototype.forEach.call(document.querySelectorAll('[data-town]'), function (button) {
       button.setAttribute('aria-pressed', String(button.getAttribute('data-town')) === String(index) ? 'true' : 'false');
     });
+    var ute = document.getElementById('map-ute');
+    if (ute) {
+      ute.style.left = town[1] + '%';
+      ute.style.top = town[2] + '%';
+    }
     var name = document.getElementById('town-name');
     var cta = document.getElementById('town-cta');
     if (name && cta) {
-      name.textContent = towns[index];
+      name.textContent = town[0];
       if (config.text) {
-        cta.href = 'sms:' + config.text + '?&body=' + encodeURIComponent('Hi ' + config.owner + ", I'd like a quote for a car detail in " + towns[index] + '.');
+        cta.href = 'sms:' + config.text + '?&body=' + encodeURIComponent('Hi ' + config.owner + ", I'd like a quote for a car detail in " + town[0] + '.');
       }
     }
-    var radio = document.querySelector('input[name="ask-town"][value="' + towns[index] + '"]');
+    var radio = document.querySelector('input[name="ask-town"][value="' + town[0] + '"]');
     if (radio && !radio.checked) {
       radio.checked = true;
       if (askPaint) {
         askPaint();
       }
     }
-    if (studio && drive) {
-      studio.go(index);
-    }
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll('[data-town], [data-label]'), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-town]'), function (el) {
     el.addEventListener('click', function () {
-      pickTown(parseInt(el.getAttribute('data-town') || el.getAttribute('data-label'), 10), true);
+      pickTown(parseInt(el.getAttribute('data-town'), 10));
     });
   });
 
@@ -1145,276 +1116,223 @@
     box.addEventListener('change', function (event) {
       askPaint();
       if (event.target.name === 'ask-town') {
-        pickTown(towns.indexOf(event.target.value), true);
+        pickTown(towns.map(function (town) {
+          return town[0];
+        }).indexOf(event.target.value));
       }
     });
     askPaint();
   })();
 
-  /* The studio: the 3D scene behind the page. It is fetched after the page has loaded, and only
-     where it will run well. Until then, and everywhere else, stills of the same scene stand in. */
+  /* Wiping the dirt off. The dirty picture sits on top of the clean one as a canvas, and the
+     pointer rubs it away. Nothing moves unless the visitor moves it. */
   (function () {
-    var box = document.getElementById('studio');
-    var canvas = document.getElementById('studio-canvas');
-    if (!box || !canvas) {
-      return;
-    }
-    var setup = config.studio || {};
-    var wish = (/[?&]studio=(\w+)/.exec(window.location.search) || [])[1] || '';
-    var link = navigator.connection || {};
-    var able = typeof window.WebGL2RenderingContext !== 'undefined' && typeof window.DecompressionStream !== 'undefined' && !reduceMotion && !link.saveData && !/2g$/.test(link.effectiveType || '');
-    if (wish === 'off') {
-      able = false;
-    } else if (wish === 'force' || wish === 'manual') {
-      able = true;
-    }
-    var live = false;
-    var still = document.getElementById('studio-still');
-    var shown = 'hero';
-    var stations = Array.prototype.slice.call(document.querySelectorAll('[data-station]'));
-
-    function stationInView() {
-      var middle = window.innerHeight / 2;
-      for (var i = 0; i < stations.length; i++) {
-        var edge = stations[i].getBoundingClientRect();
-        if (edge.top <= middle && edge.bottom > middle) {
-          return stations[i].getAttribute('data-station');
-        }
-      }
-      return '';
-    }
-
-    var shade = document.getElementById('studio-shade');
-    var sides = { dirt: '1,0', wash: '0,1', polish: '1,0', beads: '0,1', inside: '1,0', done: '0,1', finale: '1,0' };
-
-    function shadeFor(name) {
-      var stacked = window.matchMedia && window.matchMedia('(max-aspect-ratio: 82/100), (max-width: 60rem) and (min-height: 32.01rem)').matches;
-      var side = (sides[name] || '0,0').split(',');
-      shade.style.setProperty('--sl', stacked ? 0 : side[0]);
-      shade.style.setProperty('--sr', stacked ? 0 : side[1]);
-      shade.style.setProperty('--sb', stacked && name !== 'cloth' ? (name === 'hero' ? 0.8 : 1) : 0);
-    }
-
-    function swapStill() {
-      if (live) {
-        return;
-      }
-      var name = stationInView();
-      if (!name || name === shown || name === 'map') {
-        return;
-      }
-      shown = name;
-      shadeFor(name);
-      var next = new Image();
-      next.className = 'studio__still';
-      next.alt = '';
-      next.onload = function () {
-        if (shown !== name || live) {
-          return;
-        }
-        var old = still;
-        still = next;
-        box.insertBefore(next, canvas);
-        void next.offsetWidth;
-        next.classList.add('is-on');
-        window.setTimeout(function () {
-          if (old && old.parentNode && !old.id) {
-            old.parentNode.removeChild(old);
-          } else if (old) {
-            old.classList.remove('is-on');
-          }
-        }, 520);
-      };
-      next.src = setup.stills + name + (window.innerWidth / window.innerHeight < 0.82 ? '-tall' : '-wide') + '.webp' + setup.stillsV;
-      if (name === 'hero') {
-        next.id = 'studio-still';
-      }
-    }
-
-    var queued = false;
-    window.addEventListener('scroll', function () {
-      if (!live && !queued) {
-        queued = true;
-        window.requestAnimationFrame(function () {
-          queued = false;
-          swapStill();
-        });
-      }
-    }, { passive: true });
-
-    /* Some sections are shorter without the studio. Whoever is reading keeps their place. */
-    function keepPlace(change) {
-      var middle = window.innerHeight / 2;
-      var blocks = document.querySelectorAll('.hero, .act, .services, .quote, .reviews, .reach, .merch, .finale, .contact__body, .site-foot');
-      var held = null;
-      var part = 0;
-      Array.prototype.forEach.call(blocks, function (block) {
-        var box = block.getBoundingClientRect();
-        if (box.height && box.top <= middle && box.bottom > middle) {
-          held = block;
-          part = (middle - box.top) / box.height;
-        }
-      });
-      change();
-      if (held && window.pageYOffset > 4) {
-        var now = held.getBoundingClientRect();
-        window.scrollTo({ top: window.pageYOffset + now.top + part * now.height - middle, behavior: 'instant' });
-      }
-    }
-
-    function without() {
-      live = false;
-      studio = null;
-      keepPlace(function () {
-        root.classList.remove('gl', 'is-wiping');
-        root.classList.add('no-gl');
-      });
-      shown = '';
-      swapStill();
-    }
-
-    if (!able) {
-      without();
-      return;
-    }
-
-    /* Wiping the dirt off. The ring from the badge is the cloth. */
-    var ring = document.getElementById('cloth-ring');
+    var scene = document.getElementById('scene');
+    var dirty = document.getElementById('scene-dirty');
     var hint = document.getElementById('wipe');
-    var hintText = document.getElementById('wipe-text');
-    var pad = document.getElementById('hero-pad');
+    var words = document.getElementById('wipe-text');
+    var ring = document.getElementById('cloth-ring');
+    if (!scene || !dirty || !hint || !ring) {
+      return;
+    }
+    var frame = dirty.closest('.scene__frame');
+    var canvas = null;
+    var pen = null;
+    var brush = null;
+    var from = null;
     var down = false;
+    var done = false;
+    var shown = '';
+    var GRID = 64;
+    var rows = 0;
+    var body = null;
+    var wiped = null;
+    var total = 0;
+    var count = 0;
 
-    function ringAt(x, y, on) {
-      ring.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-      ring.classList.toggle('is-on', on);
-    }
-
-    if (pad) {
-      pad.addEventListener('pointerdown', function (event) {
-        if (!studio) {
-          return;
-        }
-        down = true;
-        studio.grab();
-        studio.lift();
-        if (event.pointerType !== 'mouse') {
-          studio.wipe(event.clientX, event.clientY);
-        }
-      });
-      pad.addEventListener('pointermove', function (event) {
-        if (!studio) {
-          return;
-        }
-        if (event.pointerType === 'mouse') {
-          var over = !studio.spotless() && studio.over(event.clientX, event.clientY);
-          root.classList.toggle('is-wiping', over);
-          ringAt(event.clientX, event.clientY, over);
-          if (over) {
-            studio.grab();
-            studio.wipe(event.clientX, event.clientY);
-          } else {
-            studio.lift();
-          }
-        } else if (down) {
-          studio.wipe(event.clientX, event.clientY);
-        }
-      });
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
-        pad.addEventListener(type, function () {
-          down = false;
-          root.classList.remove('is-wiping');
-          ring.classList.remove('is-on');
-          if (studio) {
-            studio.lift();
-          }
-        });
+    function load(src) {
+      return new Promise(function (yes, no) {
+        var image = new Image();
+        image.onload = function () {
+          yes(image);
+        };
+        image.onerror = no;
+        image.src = src;
       });
     }
 
-    var polish = document.getElementById('act-polish');
-    if (polish) {
-      ['pointermove', 'pointerdown'].forEach(function (type) {
-        polish.addEventListener(type, function () {
-          if (studio) {
-            studio.shine();
-          }
-        });
-      });
+    /* A soft pad with a slightly ragged edge, so a wipe looks like a cloth and not a rubber. */
+    function makeBrush() {
+      var size = 160;
+      var pad = document.createElement('canvas');
+      pad.width = pad.height = size;
+      var ink = pad.getContext('2d');
+      var data = ink.createImageData(size, size);
+      for (var y = 0; y < size; y++) {
+        for (var x = 0; x < size; x++) {
+          var dx = x / size * 2 - 1;
+          var dy = y / size * 2 - 1;
+          var a = Math.atan2(dy, dx);
+          var edge = 0.90 + 0.05 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 11);
+          var t = Math.max(0, Math.min(1, (edge - Math.sqrt(dx * dx + dy * dy)) / 0.34));
+          data.data[(y * size + x) * 4 + 3] = 255 * t * t * (3 - 2 * t);
+        }
+      }
+      ink.putImageData(data, 0, 0);
+      return pad;
     }
 
-    var colours = document.getElementById('colours');
-    if (colours) {
-      colours.addEventListener('change', function (event) {
-        var label = document.getElementById('colour-name');
-        if (label) {
-          label.textContent = event.target.parentNode.textContent.trim();
+    /* Which parts of the picture change when the ute is clean: that is what has to be wiped. */
+    function mapBody(before, after) {
+      rows = Math.round(GRID * before.naturalHeight / before.naturalWidth);
+      var small = document.createElement('canvas');
+      small.width = GRID;
+      small.height = rows;
+      var ink = small.getContext('2d', { willReadFrequently: true });
+      ink.drawImage(before, 0, 0, GRID, rows);
+      var a = ink.getImageData(0, 0, GRID, rows).data;
+      ink.drawImage(after, 0, 0, GRID, rows);
+      var b = ink.getImageData(0, 0, GRID, rows).data;
+      body = new Uint8Array(GRID * rows);
+      wiped = new Uint8Array(GRID * rows);
+      total = count = 0;
+      var feet = rows * (before.naturalWidth > before.naturalHeight ? 0.76 : 0.55);
+      for (var i = 0; i < body.length; i++) {
+        var change = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]);
+        if (change > 26 && i / GRID < feet) {
+          body[i] = 1;
+          total++;
         }
-        if (studio) {
-          studio.paint(event.target.value);
-        }
-      });
+      }
     }
 
-    function begin() {
-      if (!window.DBJStage) {
-        without();
+    function setUp() {
+      var src = dirty.currentSrc || dirty.src;
+      if (!src || src === shown) {
         return;
       }
-      var stage = window.DBJStage.start({
-        canvas: canvas,
-        base: setup.base,
-        v: setup.v,
-        map: setup.map,
-        manual: wish === 'manual',
-        force: wish === 'force',
-        shade: document.getElementById('studio-shade'),
-        labels: Array.prototype.slice.call(document.querySelectorAll('[data-label]')),
-        onReady: function () {
-          live = true;
-          studio = stage;
-          root.classList.remove('no-gl');
-          root.classList.add('gl');
-          if (townPicked) {
-            stage.go(townPicked);
-          }
-        },
-        onFail: without,
-        onGhost: function (at) {
-          if (at) {
-            ringAt(at[0], at[1], true);
-          } else {
-            ring.classList.remove('is-on');
-          }
-        },
-        onClean: function (part) {
-          hint.style.setProperty('--clean', part.toFixed(3));
-        },
-        onSpotless: function () {
-          root.classList.remove('is-wiping');
-          ring.classList.remove('is-on');
-          hintText.textContent = 'Good as new';
+      shown = src;
+      done = false;
+      from = null;
+      Promise.all([load(src), load(src.replace('-dirty', '-clean'))]).then(function (pair) {
+        if (shown !== src) {
+          return;
         }
-      });
-      window.DBJ = stage;
-      stage.ready.catch(without);
+        Array.prototype.slice.call(frame.querySelectorAll('.scene__clean, canvas')).forEach(function (old) {
+          old.parentNode.removeChild(old);
+        });
+        canvas = document.createElement('canvas');
+        canvas.width = pair[0].naturalWidth;
+        canvas.height = pair[0].naturalHeight;
+        pen = canvas.getContext('2d');
+        pen.drawImage(pair[0], 0, 0);
+        brush = brush || makeBrush();
+        mapBody(pair[0], pair[1]);
+        pair[1].className = 'scene__img scene__clean';
+        pair[1].alt = '';
+        frame.appendChild(pair[1]);
+        frame.appendChild(canvas);
+        hint.style.setProperty('--clean', 0);
+        words.textContent = 'Wipe the dirt off';
+      }).catch(function () { /* the dirty picture simply stays */ });
     }
 
-    function fetchStudio() {
-      var tag = document.createElement('script');
-      tag.src = setup.base + 'studio.js' + setup.v;
-      tag.async = true;
-      tag.onload = begin;
-      tag.onerror = without;
-      document.head.appendChild(tag);
+    function spot(event) {
+      var box = canvas.getBoundingClientRect();
+      return { x: (event.clientX - box.left) / box.width * canvas.width, y: (event.clientY - box.top) / box.height * canvas.height, k: canvas.width / box.width };
     }
 
+    function onUte(at) {
+      var gx = Math.floor(at.x / canvas.width * GRID);
+      var gy = Math.floor(at.y / canvas.height * rows);
+      for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+          if (gx + x >= 0 && gx + x < GRID && body[(gy + y) * GRID + gx + x]) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function rub(at) {
+      var r = 50 * at.k;
+      var start = from || at;
+      var length = Math.sqrt(Math.pow(at.x - start.x, 2) + Math.pow(at.y - start.y, 2));
+      var steps = Math.max(1, Math.ceil(length / (r * 0.3)));
+      pen.globalCompositeOperation = 'destination-out';
+      for (var i = 1; i <= steps; i++) {
+        var x = start.x + (at.x - start.x) * i / steps;
+        var y = start.y + (at.y - start.y) * i / steps;
+        pen.drawImage(brush, x - r, y - r, r * 2, r * 2);
+        var cell = canvas.width / GRID;
+        var reach = Math.ceil(r * 0.72 / cell);
+        for (var gy = Math.floor(y / cell) - reach; gy <= Math.floor(y / cell) + reach; gy++) {
+          for (var gx = Math.floor(x / cell) - reach; gx <= Math.floor(x / cell) + reach; gx++) {
+            var n = gy * GRID + gx;
+            if (gx >= 0 && gx < GRID && gy >= 0 && gy < rows && body[n] && !wiped[n] && Math.pow((gx + 0.5) * cell - x, 2) + Math.pow((gy + 0.5) * cell - y, 2) < r * r * 0.6) {
+              wiped[n] = 1;
+              count++;
+            }
+          }
+        }
+      }
+      from = at;
+      var part = Math.min(1, count / Math.max(1, total) / 0.62);
+      hint.style.setProperty('--clean', part.toFixed(3));
+      if (part >= 1) {
+        done = true;
+        canvas.classList.add('is-clean');
+        words.textContent = 'Good as new';
+        scene.classList.remove('is-over');
+        ring.classList.remove('is-on');
+      }
+    }
+
+    function stop() {
+      down = false;
+      from = null;
+      scene.classList.remove('is-over');
+      ring.classList.remove('is-on');
+    }
+
+    scene.addEventListener('pointerdown', function (event) {
+      if (canvas && !done && event.pointerType !== 'mouse') {
+        down = true;
+        from = null;
+        rub(spot(event));
+      }
+    });
+
+    scene.addEventListener('pointermove', function (event) {
+      if (!canvas || done) {
+        return;
+      }
+      var at = spot(event);
+      if (event.pointerType === 'mouse') {
+        var over = onUte(at);
+        scene.classList.toggle('is-over', over);
+        ring.classList.toggle('is-on', over);
+        ring.style.transform = 'translate3d(' + event.clientX + 'px,' + event.clientY + 'px,0)';
+        if (over) {
+          rub(at);
+        } else {
+          from = null;
+        }
+      } else if (down) {
+        rub(at);
+      }
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+      scene.addEventListener(type, stop);
+    });
+
+    dirty.addEventListener('load', setUp);
     if (document.readyState === 'complete') {
-      fetchStudio();
+      setUp();
     } else {
-      window.addEventListener('load', function () {
-        window.setTimeout(fetchStudio, 30);
-      });
+      window.addEventListener('load', setUp);
     }
   })();
 

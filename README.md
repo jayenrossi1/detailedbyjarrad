@@ -5,7 +5,7 @@ Edit `data.json`, then build:
     python3 build.py          # draft preview: banner and noindex (default)
     python3 build.py --live   # live site, once the owner has approved it
 
-Then publish: `index.html`, `assets/` and `img/` are what visitors get.
+Then publish: `index.html` and `img/` are what visitors get.
 
 ## What to fill in (data.json)
 
@@ -16,7 +16,7 @@ Then publish: `index.html`, `assets/` and `img/` are what visitors get.
 - `form_endpoint`: the address that receives quote requests and photos.
 - `photo_limit`: the most photos a customer can add (6 by default).
 - `reviews.json`: the Google reviews, rating and link.
-- `story.json`: the words of the scroll story. Every quote has to be word for word from `reviews.json`, or the build stops.
+- `work.json`: the words and pictures of the work section.
 
 ## Hiding the packages
 
@@ -24,16 +24,14 @@ Set `services_enabled` to `false` in `data.json` to hide the services list and t
 
 ## How the page behaves
 
-- **The studio**: one 3D scene sits behind the whole page. It is Jarrad's rig from the badge, built for this site. The page shows a still picture of it straight away, then swaps in the live one once the page has loaded (about 0.9 MB, fetched in the background).
-- **Hero**: the ute arrives covered in red dirt. Visitors wipe it off with the mouse or a finger. The badge's ring is the cloth, and it fills up as the ute comes clean.
-- **Story**: six stops, driven by scrolling: dirt, wash, polish, protection, inside, handed back. On the polish stop the inspection light follows the pointer. On the last stop visitors can try a paint colour, and the ute keeps it for the rest of the page.
-- **Areas**: the floor becomes a map of the Tablelands roads. Pick a town and the ute drives there. The button below then texts Jarrad with that town in the message.
-- **Clothing**: the back print on moving cloth. Add photos in `merch.json` when they are ready.
-- **Contact**: headlights out of the dark, then a message builder: three taps write the first text.
-- **Slower devices** get a lower drawing resolution by themselves. Browsers without 3D, visitors with "reduce motion" on, and anyone saving data get the stills in `img/stills` and a drawn map instead. Everything else works the same.
-- Nothing is drawn while the scene is off screen or standing still.
+A normal website: nothing moves unless the visitor moves it.
 
-To see the version without 3D, add `?studio=off` to the address. `?studio=force` runs the 3D even where it would be slow.
+- **Hero**: the ute from the badge, covered in red dirt with one stroke already wiped clean. Visitors can wipe off the rest with the mouse or a finger. It is two pictures, one on top of the other, so it runs on anything. The badge's ring is the cloth, and the small ring beside "Wipe the dirt off" fills up as the ute comes clean.
+- **The work**: one wide picture and three smaller ones. When there are real photos of Jarrad's work, put them in `img/` and name them in `work.json`.
+- **Reviews**: one at a time in big type. Swipe, or use the arrows.
+- **Areas**: a road map with the eight towns as buttons. Tap one and the ute parks there, and the button beside it texts Jarrad with that town in the message.
+- **Clothing**: the back print on black cloth. Add photos in `merch.json` when they are ready.
+- **Contact**: text and call straight away, then a message builder: three taps write the first text.
 
 ## How the estimate works
 
@@ -64,13 +62,15 @@ The cart sends the order to the owner by text or email. He confirms it and arran
 
 - `index.html`: the built page. Never edit it by hand.
 - `_src/`: page parts (head, body, CSS, JavaScript, JSON-LD, the road map). Edit these, then rebuild.
-- `assets/`: the studio: its script, the 3D ute, the map and the print.
-- `img/stills/`: pictures of the studio, wide and tall. `img/og.jpg` is the picture shown when the link is shared.
+- `img/scene/`: every picture of the ute, all taken from one 3D scene. `img/og.jpg` is the picture shown when the link is shared.
 - `build.py`: assembles `index.html` and stamps the "Site updated" time in Brisbane time.
-- `tools/studio/`: the source of the 3D scene and the ute, and the scripts that rebuild them (`tools/studio/build.sh`).
-- `tools/tests/site.py`: checks the whole page: links, messages, cart, quote form, reviews, keyboard, and 18 screen sizes. Run it before publishing.
+- `tools/studio/`: the 3D ute and its studio. Not part of the website: it only takes the pictures. `tools/studio/make/pictures.py` takes them again after a change.
+- `tools/tests/site.py`: checks the whole page: links, messages, the wipe, cart, quote form, reviews, keyboard, and 18 screen sizes. Run it before publishing.
 - `fonts/`: Archivo, subset to Latin and self-hosted (SIL Open Font License, see `fonts/OFL-Archivo.txt`).
 
 ## Going back
 
-The version before the 3D studio is commit `03519bc`. To bring it back: `git checkout 03519bc -- . && git commit -m "Bring back the previous version"`, then push.
+- `2c40e00`: the version with the live 3D scene and the scrolling story.
+- `03519bc`: the version before that.
+
+To bring one back: `git checkout 2c40e00 -- . && git commit -m "Bring back an earlier version"`, then push.

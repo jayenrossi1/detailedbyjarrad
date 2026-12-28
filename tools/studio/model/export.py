@@ -3,7 +3,7 @@ import sys, pickle, zlib, json, struct, numpy as np, ctypes as C
 import kit, meshoptimizer as mo
 MATS = ['paint', 'gloss', 'plastic', 'steel', 'powder', 'sign', 'rubber', 'alloy', 'chrome', 'black', 'trim', 'seat', 'canvas', 'red', 'amber', 'tail', 'headlight', 'drl', 'foglight', 'lightbar', 'plate', 'screen', 'disc', 'glass', 'lens']
 CLEAR = {'glass', 'lens'}
-OUT = sys.argv[1] if len(sys.argv) > 1 else kit.SITE + '/assets/ute.bin'
+OUT = sys.argv[1] if len(sys.argv) > 1 else kit.SITE + '/tools/studio/assets/ute.bin'
 parts, floor = pickle.load(open(kit.WORK + '/baked.pkl', 'rb'))
 LMAX = np.array([0.42, 0.24, 0.24, 0.16, 0.16], np.float32)   # light channel scales
 def octa(n):
