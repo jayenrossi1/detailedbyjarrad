@@ -1,5 +1,5 @@
-/* Detailed By Jarrad: menu picks, instant estimate, photo dropbox, quote form, cart,
-   the message builder, the town map, and wiping the dirt off the ute. No dependencies. */
+/* Detailed By Jarrad: menu picks, instant estimate, photo dropbox and the quote form.
+   No dependencies, and no network calls until a request is sent. */
 (function () {
   'use strict';
 
@@ -999,21 +999,18 @@
     paint();
   })();
 
-  /* Header: the section in view, and whether the hero is behind it. The phone bar rises once
-     the buttons in the hero have gone. */
+  /* Header: reading progress, and the section in view marked in the menu. */
   (function () {
-    var head = document.getElementById('site-head');
-    var bar = document.getElementById('sticky-bar');
-    var hero = document.getElementById('hero');
+    var line = document.getElementById('scroll-line');
     var links = Array.prototype.slice.call(document.querySelectorAll('.site-nav > a[href^="#"]'));
     var queued = false;
 
     function paint() {
       queued = false;
-      var heroEnd = hero ? hero.getBoundingClientRect().bottom : 0;
-      head.classList.toggle('is-clear', heroEnd > 60);
-      if (bar) {
-        bar.classList.toggle('is-up', heroEnd < window.innerHeight * 0.45);
+      var max = root.scrollHeight - window.innerHeight;
+      var y = window.pageYOffset || root.scrollTop || 0;
+      if (line) {
+        line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ')';
       }
       var mark = window.innerHeight * 0.4;
       var current = '';
@@ -1047,296 +1044,61 @@
     paint();
   })();
 
-  /* Towns: one choice, shared by the map, its button and the message. */
-  var towns = config.towns || [];
-  var askPaint = null;
-
-  function pickTown(index) {
-    var town = towns[index];
-    if (!town) {
-      return;
-    }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-town]'), function (button) {
-      button.setAttribute('aria-pressed', String(button.getAttribute('data-town')) === String(index) ? 'true' : 'false');
-    });
-    var ute = document.getElementById('map-ute');
-    if (ute) {
-      ute.style.left = town[1] + '%';
-      ute.style.top = town[2] + '%';
-    }
-    var name = document.getElementById('town-name');
-    var cta = document.getElementById('town-cta');
-    if (name && cta) {
-      name.textContent = town[0];
-      if (config.text) {
-        cta.href = 'sms:' + config.text + '?&body=' + encodeURIComponent('Hi ' + config.owner + ", I'd like a quote for a car detail in " + town[0] + '.');
-      }
-    }
-    var radio = document.querySelector('input[name="ask-town"][value="' + town[0] + '"]');
-    if (radio && !radio.checked) {
-      radio.checked = true;
-      if (askPaint) {
-        askPaint();
-      }
-    }
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('[data-town]'), function (el) {
-    el.addEventListener('click', function () {
-      pickTown(parseInt(el.getAttribute('data-town'), 10));
-    });
-  });
-
-  /* Three taps write the first message. */
+  /* Section headings: the red bar draws in once, when the heading arrives. */
   (function () {
-    var box = document.getElementById('asker');
-    if (!box) {
-      return;
-    }
-    var text = document.getElementById('asker-text');
-    var sms = document.getElementById('asker-sms');
-    var mail = document.getElementById('asker-mail');
-
-    function value(name) {
-      var on = box.querySelector('input[name="' + name + '"]:checked');
-      return on ? on.value : '';
-    }
-
-    askPaint = function () {
-      var line = 'Hi ' + config.owner + ", I'd like a quote. " + value('ask-car') + ', ' + value('ask-job') + ', in ' + value('ask-town') + '.';
-      text.textContent = line;
-      if (sms) {
-        sms.href = 'sms:' + config.text + '?&body=' + encodeURIComponent(line);
-      }
-      if (mail) {
-        mail.href = 'mailto:' + config.email + '?subject=' + encodeURIComponent('Quote request') + '&body=' + encodeURIComponent(line);
-      }
-    };
-
-    box.addEventListener('change', function (event) {
-      askPaint();
-      if (event.target.name === 'ask-town') {
-        pickTown(towns.map(function (town) {
-          return town[0];
-        }).indexOf(event.target.value));
-      }
-    });
-    askPaint();
-  })();
-
-  /* Wiping the dirt off. The dirty picture sits on top of the clean one as a canvas, and the
-     pointer rubs it away. Nothing moves unless the visitor moves it. */
-  (function () {
-    var scene = document.getElementById('scene');
-    var dirty = document.getElementById('scene-dirty');
-    var hint = document.getElementById('wipe');
-    var words = document.getElementById('wipe-text');
-    var ring = document.getElementById('cloth-ring');
-    if (!scene || !dirty || !hint || !ring) {
-      return;
-    }
-    var frame = dirty.closest('.scene__frame');
-    var canvas = null;
-    var pen = null;
-    var brush = null;
-    var from = null;
-    var down = false;
-    var done = false;
-    var shown = '';
-    var GRID = 64;
-    var rows = 0;
-    var body = null;
-    var wiped = null;
-    var total = 0;
-    var count = 0;
-
-    function load(src) {
-      return new Promise(function (yes, no) {
-        var image = new Image();
-        image.onload = function () {
-          yes(image);
-        };
-        image.onerror = no;
-        image.src = src;
+    var heads = Array.prototype.slice.call(document.querySelectorAll('main h2'));
+    if (!('IntersectionObserver' in window)) {
+      heads.forEach(function (head) {
+        head.classList.add('is-in');
       });
+      return;
     }
-
-    /* A soft pad with a slightly ragged edge, so a wipe looks like a cloth and not a rubber. */
-    function makeBrush() {
-      var size = 160;
-      var pad = document.createElement('canvas');
-      pad.width = pad.height = size;
-      var ink = pad.getContext('2d');
-      var data = ink.createImageData(size, size);
-      for (var y = 0; y < size; y++) {
-        for (var x = 0; x < size; x++) {
-          var dx = x / size * 2 - 1;
-          var dy = y / size * 2 - 1;
-          var a = Math.atan2(dy, dx);
-          var edge = 0.90 + 0.05 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 11);
-          var t = Math.max(0, Math.min(1, (edge - Math.sqrt(dx * dx + dy * dy)) / 0.34));
-          data.data[(y * size + x) * 4 + 3] = 255 * t * t * (3 - 2 * t);
+    var watcher = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-in');
+          watcher.unobserve(entry.target);
         }
-      }
-      ink.putImageData(data, 0, 0);
-      return pad;
-    }
+      });
+    }, { threshold: 0.6 });
+    heads.forEach(function (head) {
+      watcher.observe(head);
+    });
+  })();
 
-    /* Which parts of the picture change when the ute is clean: that is what has to be wiped. */
-    function mapBody(before, after) {
-      rows = Math.round(GRID * before.naturalHeight / before.naturalWidth);
-      var small = document.createElement('canvas');
-      small.width = GRID;
-      small.height = rows;
-      var ink = small.getContext('2d', { willReadFrequently: true });
-      ink.drawImage(before, 0, 0, GRID, rows);
-      var a = ink.getImageData(0, 0, GRID, rows).data;
-      ink.drawImage(after, 0, 0, GRID, rows);
-      var b = ink.getImageData(0, 0, GRID, rows).data;
-      body = new Uint8Array(GRID * rows);
-      wiped = new Uint8Array(GRID * rows);
-      total = count = 0;
-      var feet = rows * (before.naturalWidth > before.naturalHeight ? 0.76 : 0.55);
-      for (var i = 0; i < body.length; i++) {
-        var change = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]);
-        if (change > 26 && i / GRID < feet) {
-          body[i] = 1;
-          total++;
-        }
-      }
+  /* Hero light: follows a mouse; on touch screens it keeps its slow drift. */
+  (function () {
+    var hero = document.querySelector('.hero');
+    var light = document.querySelector('.hero__light');
+    if (!hero || !light || reduceMotion) {
+      return;
     }
-
-    function setUp() {
-      var src = dirty.currentSrc || dirty.src;
-      if (!src || src === shown) {
+    var queued = false;
+    var x = 0;
+    var y = 0;
+    hero.addEventListener('pointermove', function (event) {
+      if (event.pointerType && event.pointerType !== 'mouse') {
         return;
       }
-      shown = src;
-      done = false;
-      from = null;
-      Promise.all([load(src), load(src.replace('-dirty', '-clean'))]).then(function (pair) {
-        if (shown !== src) {
-          return;
-        }
-        Array.prototype.slice.call(frame.querySelectorAll('.scene__clean, canvas')).forEach(function (old) {
-          old.parentNode.removeChild(old);
+      var box = hero.getBoundingClientRect();
+      x = event.clientX - box.left;
+      y = event.clientY - box.top;
+      if (!queued) {
+        queued = true;
+        window.requestAnimationFrame(function () {
+          queued = false;
+          light.classList.add('is-tracking');
+          light.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
         });
-        canvas = document.createElement('canvas');
-        canvas.width = pair[0].naturalWidth;
-        canvas.height = pair[0].naturalHeight;
-        pen = canvas.getContext('2d');
-        pen.drawImage(pair[0], 0, 0);
-        brush = brush || makeBrush();
-        mapBody(pair[0], pair[1]);
-        pair[1].className = 'scene__img scene__clean';
-        pair[1].alt = '';
-        frame.appendChild(pair[1]);
-        frame.appendChild(canvas);
-        hint.style.setProperty('--clean', 0);
-        words.textContent = 'Wipe the dirt off';
-      }).catch(function () { /* the dirty picture simply stays */ });
-    }
-
-    function spot(event) {
-      var box = canvas.getBoundingClientRect();
-      return { x: (event.clientX - box.left) / box.width * canvas.width, y: (event.clientY - box.top) / box.height * canvas.height, k: canvas.width / box.width };
-    }
-
-    function onUte(at) {
-      var gx = Math.floor(at.x / canvas.width * GRID);
-      var gy = Math.floor(at.y / canvas.height * rows);
-      for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-          if (gx + x >= 0 && gx + x < GRID && body[(gy + y) * GRID + gx + x]) {
-            return true;
-          }
-        }
-      }
-      return false;
-    }
-
-    function rub(at) {
-      var r = 50 * at.k;
-      var start = from || at;
-      var length = Math.sqrt(Math.pow(at.x - start.x, 2) + Math.pow(at.y - start.y, 2));
-      var steps = Math.max(1, Math.ceil(length / (r * 0.3)));
-      pen.globalCompositeOperation = 'destination-out';
-      for (var i = 1; i <= steps; i++) {
-        var x = start.x + (at.x - start.x) * i / steps;
-        var y = start.y + (at.y - start.y) * i / steps;
-        pen.drawImage(brush, x - r, y - r, r * 2, r * 2);
-        var cell = canvas.width / GRID;
-        var reach = Math.ceil(r * 0.72 / cell);
-        for (var gy = Math.floor(y / cell) - reach; gy <= Math.floor(y / cell) + reach; gy++) {
-          for (var gx = Math.floor(x / cell) - reach; gx <= Math.floor(x / cell) + reach; gx++) {
-            var n = gy * GRID + gx;
-            if (gx >= 0 && gx < GRID && gy >= 0 && gy < rows && body[n] && !wiped[n] && Math.pow((gx + 0.5) * cell - x, 2) + Math.pow((gy + 0.5) * cell - y, 2) < r * r * 0.6) {
-              wiped[n] = 1;
-              count++;
-            }
-          }
-        }
-      }
-      from = at;
-      var part = Math.min(1, count / Math.max(1, total) / 0.62);
-      hint.style.setProperty('--clean', part.toFixed(3));
-      if (part >= 1) {
-        done = true;
-        canvas.classList.add('is-clean');
-        words.textContent = 'Good as new';
-        scene.classList.remove('is-over');
-        ring.classList.remove('is-on');
-      }
-    }
-
-    function stop() {
-      down = false;
-      from = null;
-      scene.classList.remove('is-over');
-      ring.classList.remove('is-on');
-    }
-
-    scene.addEventListener('pointerdown', function (event) {
-      if (canvas && !done && event.pointerType !== 'mouse') {
-        down = true;
-        from = null;
-        rub(spot(event));
       }
     });
-
-    scene.addEventListener('pointermove', function (event) {
-      if (!canvas || done) {
-        return;
-      }
-      var at = spot(event);
-      if (event.pointerType === 'mouse') {
-        var over = onUte(at);
-        scene.classList.toggle('is-over', over);
-        ring.classList.toggle('is-on', over);
-        ring.style.transform = 'translate3d(' + event.clientX + 'px,' + event.clientY + 'px,0)';
-        if (over) {
-          rub(at);
-        } else {
-          from = null;
-        }
-      } else if (down) {
-        rub(at);
-      }
-    });
-
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
-      scene.addEventListener(type, stop);
-    });
-
-    dirty.addEventListener('load', setUp);
-    if (document.readyState === 'complete') {
-      setUp();
-    } else {
-      window.addEventListener('load', setUp);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        hero.classList.toggle('is-off', !entries[0].isIntersecting);
+      }).observe(hero);
     }
   })();
 
-  /* First paint of the form, menu and estimate. */
   render();
   renderPhotos();
   applySize(true);

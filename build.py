@@ -4,13 +4,11 @@
     python3 build.py          draft preview: banner and noindex (default)
     python3 build.py --live   live site: no banner, indexable
 
-The page itself is one file: font, logo, CSS and the script are inlined.
-Only the pictures in img/scene load beside it, and all but the first wait
-until the visitor scrolls near them.
+Everything is inlined (font, logo, CSS, JS), so the page makes no requests
+of its own after it loads.
 """
 import base64
 import datetime as dt
-import hashlib
 import html
 import json
 import pathlib
@@ -34,14 +32,6 @@ def data_uri(relative, mime):
 
 def esc(value):
     return html.escape(str(value or "").strip(), quote=True)
-
-
-def version(*paths):
-    """A short fingerprint of some files, so browsers fetch them again only when they change."""
-    digest = hashlib.sha256()
-    for path in paths:
-        digest.update((ROOT / path).read_bytes())
-    return "?v=" + digest.hexdigest()[:10]
 
 
 def tel(number):
@@ -160,10 +150,8 @@ def main():
     rv = json.loads((ROOT / "reviews.json").read_text(encoding="utf-8"))
 
     def review_li(r):
-        size = len(r["text"])
-        scale = "xl" if size < 70 else "l" if size < 150 else "m" if size < 240 else "s"
         return (
-            f'<li class="review review--{scale}">'
+            '<li class="review">'
             '<span class="stars" role="img" aria-label="5 out of 5 stars"></span>'
             f'<blockquote>{esc(r["text"])}</blockquote>'
             f'<p class="review__name">{esc(r["name"])}</p>'
@@ -257,16 +245,6 @@ def main():
     else:
         hero_call = f'<a class="btn btn-ghost" href="{facebook}" target="_blank" rel="noopener">Message on Facebook</a>'
 
-    # The work: one wide picture and three smaller ones. Words and pictures are named in work.json.
-    work = json.loads((ROOT / "work.json").read_text(encoding="utf-8"))
-    scene_v = version(*sorted(str(f.relative_to(ROOT)) for f in (ROOT / "img/scene").glob("*.webp")))
-
-    def scene_img(name_, alt, css, size=(1000, 1000)):
-        path = f"img/scene/{name_}.webp"
-        if not (ROOT / path).is_file():
-            raise SystemExit(f"Build stopped: picture not found: {path}")
-        return f'<img class="{css}" src="{path}{scene_v}" alt="{esc(alt)}" width="{size[0]}" height="{size[1]}" loading="lazy" decoding="async">'
-
     # Merch store. Hidden until merch.json lists at least one product.
     merch = json.loads((ROOT / "merch.json").read_text(encoding="utf-8"))
     products = merch.get("products", [])
@@ -330,10 +308,9 @@ def main():
         else:
             post_rate = " (free)"
         merch_section = (
-            '<section class="merch" id="merch" aria-labelledby="merch-title"><div class="wrap merch__layout">'
-            + scene_img("print", f"The {data['business_name']} badge printed on black cloth", "merch__print", (1200, 1300))
-            + f'<div class="merch__side"><div class="merch__head"><h2 id="merch-title">Clothing</h2><p class="intro">{merch_intro}</p></div>'
-            '<ul class="products">' + "".join(product_card(i) for i in products) + "</ul></div></div></section>"
+            '<section class="merch" id="merch" aria-labelledby="merch-title"><div class="wrap">'
+            f'<h2 id="merch-title">Clothing</h2><p class="intro">{merch_intro}</p>'
+            '<ul class="products">' + "".join(product_card(i) for i in products) + "</ul></div></section>"
         )
         nav_merch = '<a href="#merch">Clothing</a>'
         area_name = esc(data.get("area", ""))
@@ -381,80 +358,11 @@ def main():
         f'<span>{esc(rv["rating"])} from {int(rv["count"])} Google reviews</span></a>'
     )
 
-    feature = work["feature"]
-    work_html = (
-        '<section class="work" id="work" aria-labelledby="work-title"><div class="wrap work__head">'
-        f'<h2 id="work-title">{esc(work["title"])}</h2><p class="lead">{esc(work["lead"])}</p></div>'
-        f'<div class="feature"><picture><source media="(max-width: 48rem)" srcset="img/scene/{esc(feature["image_small"])}.webp{scene_v}" width="1000" height="1000">'
-        + scene_img(feature["image"], feature["alt"], "feature__img", (2000, 900))
-        + f'</picture><div class="wrap feature__layout"><div class="feature__copy"><h3>{esc(feature["title"])}</h3><p>{esc(feature["text"])}</p></div></div></div>'
-        '<ul class="wrap jobs">'
-        + "".join(f'<li class="job">{scene_img(j["image"], j["alt"], "job__img")}<h3>{esc(j["title"])}</h3><p>{esc(j["text"])}</p></li>' for j in work["jobs"])
-        + "</ul></section>"
-    )
-
-    # The road map: a picture of the main roads, with the towns as buttons on top of it.
-    road_map = json.loads(read("map.json"))
-    known = [t["n"] for t in road_map["towns"]]
-    if suburbs and sorted(known) != sorted(suburbs):
-        raise SystemExit("Build stopped: the towns in _src/map.json and data.json do not match.")
-    left_side = {"Atherton", "Mareeba", "Herberton", "Ravenshoe"}   # names that sit to the left of their dot
-
-    def sms_link(text):
-        return "sms:" + tel(phone)[4:] + "?&body=" + quote(text)
-
-    can_text = bool(phone and texting)
-    town_text = "Hi " + data["owner"] + ", I'd like a quote for a car detail in {town}."
-    first_town = known[0]
-    if can_text:
-        town_cta = f'<a class="btn btn-primary" id="town-cta" href="{sms_link(town_text.format(town=first_town))}"><span>Text {owner} from <span id="town-name">{esc(first_town)}</span></span></a>'
-    else:
-        town_cta = f'<a class="btn btn-primary" id="town-cta" href="#contact"><span>Contact {owner} from <span id="town-name">{esc(first_town)}</span></span></a>'
-    hours_line = f'<p class="reach__hours">{esc(hours)}</p>' if hours else ""
-    first = road_map["towns"][0]
-    reach = (
-        '<section class="reach" id="areas" aria-labelledby="areas-title"><div class="wrap reach__layout"><div class="reach__copy">'
-        '<h2 id="areas-title">He comes to you</h2>'
-        f'<p class="lead">{owner} covers the whole {esc(data.get("area", ""))}. Tap your town.</p>'
-        f'<div class="reach__go">{town_cta}{hours_line}</div></div>'
-        '<div class="map">' + scene_img("map", f"The main roads between the towns {owner} covers", "map__img", tuple(road_map["size"]))
-        + scene_img("ute-top", "", "map__ute", (390, 450)).replace("<img ", f'<img id="map-ute" style="left:{first["x"]}%;top:{first["y"]}%" ', 1)
-        + "".join(
-            f'<button class="town{" town--left" if t["n"] in left_side else ""}" type="button" data-town="{i}" aria-pressed="{"true" if i == 0 else "false"}" style="left:{t["x"]}%;top:{t["y"]}%"><span>{esc(t["n"])}</span></button>'
-            for i, t in enumerate(road_map["towns"])
-        )
-        + "</div></div></section>"
+    towns = (
+        f'<div class="towns-block"><h3 class="towns-title">Where {owner} works</h3><ul class="towns">'
+        + "".join(f"<li>{esc(t)}</li>" for t in suburbs)
+        + "</ul></div>"
     ) if suburbs else ""
-
-    # Three taps that write the first message.
-    def pills(name_, legend, options, checked=0):
-        return (
-            f'<fieldset class="pills"><legend>{esc(legend)}</legend><div class="pills__row">'
-            + "".join(
-                f'<label class="pill"><input type="radio" name="{name_}" value="{esc(value)}"{" checked" if i == checked else ""}><span>{esc(label)}</span></label>'
-                for i, (value, label) in enumerate(options)
-            )
-            + "</div></fieldset>"
-        )
-
-    asker = ""
-    if can_text or email:
-        drives = [(v.get("short", v["name"]), v.get("short", v["name"])) for v in vehicles]
-        ask_text = f"Hi {data['owner']}, I'd like a quote for a car detail."
-        asker = (
-            '<div class="asker" id="asker"><div class="asker__picks"><h3>Three taps and it is written</h3>'
-            + pills("ask-car", "What do you drive?", drives, len(drives) - 1)
-            + pills("ask-job", "What needs doing?", [("inside", "Inside"), ("outside", "Outside"), ("inside and out", "Inside and out")], 2)
-            + pills("ask-town", "Where are you?", [(t, t) for t in known])
-            + '</div><div class="asker__send"><p class="bubble" id="asker-text" aria-live="polite">' + esc(ask_text) + '</p><div class="actions">'
-            + (f'<a class="btn btn-primary" id="asker-sms" href="{sms_link(ask_text)}">Text it to {owner}</a>' if can_text else "")
-            + (f'<a class="btn btn-ghost" id="asker-mail" href="mailto:{esc(email)}?subject={quote("Quote request")}&amp;body={quote(ask_text)}">Email it instead</a>' if email else "")
-            + "</div></div></div>"
-        )
-
-    finale_actions = (
-        (f'<a class="btn btn-primary" href="sms:{tel(phone)[4:]}?&amp;body={quote(sms_body)}">Text {owner}</a>' if can_text else "") + hero_call
-    )
 
     area_name = data.get("area", "").strip()
     if suburbs and area_name:
@@ -468,7 +376,7 @@ def main():
         sticky_second = f'<a class="btn btn-ghost" href="{tel(phone)}">Call</a>'
     else:
         sticky_second = '<a class="btn btn-ghost" href="#contact">Contact</a>' 
-    foot_hours = f'<p class="hours">{esc(hours)}</p>' if hours else ""
+    foot_hours = f'<p class="small">Hours: {esc(hours)}</p>' if hours else ""
 
     draft_bar = ""
     robots = ""
@@ -520,12 +428,7 @@ def main():
         "{{RATING_BOX}}": rating_box,
         "{{HERO_RATING}}": hero_rating,
         "{{HERO_CALL}}": hero_call,
-        "{{WORK}}": work_html,
-        "{{REACH}}": reach,
-        "{{ASKER}}": asker,
-        "{{FINALE_ACTIONS}}": finale_actions,
-        "{{V}}": scene_v,
-        "{{SCENE_V}}": scene_v,
+        "{{TOWNS}}": towns,
         "{{SIZE_SWITCH}}": size_switch,
         "{{REVIEWS_ALL}}": reviews_all,
         "{{MERCH_CART}}": merch_cart,
@@ -549,6 +452,7 @@ def main():
         "{{DRAFT}}": draft_bar,
         "{{ROBOTS}}": robots,
         "{{LD}}": ld_tag,
+        "{{LOGO_LARGE}}": data_uri("img/badge-560.webp", "image/webp"),
         "{{LOGO_SMALL}}": data_uri("img/badge-96.webp", "image/webp"),
         "{{FONT_ARCHIVO}}": data_uri("fonts/archivo-subset.woff2", "font/woff2"),
         "{{FAVICON}}": data_uri("img/favicon-64.png", "image/png"),
@@ -577,10 +481,8 @@ def main():
             "phone": tel(phone)[4:] if phone else "",
             "area": data.get("area", ""),
         },
-        "towns": [[t["n"], t["x"], t["y"]] for t in road_map["towns"]],
-        "text": tel(phone)[4:] if can_text else "",
     }
-    config_json = json.dumps(config, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    config_json = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
 
     page = "\n".join([
         "<!doctype html>",
