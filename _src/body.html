@@ -18,7 +18,6 @@
 
 <main id="top">
   <section class="hero">
-    <div class="hero__light" aria-hidden="true"></div>
     <div class="hero__inner">
       <div class="hero__mark"><img class="hero__badge" src="{{LOGO_LARGE}}" alt="{{BUSINESS}} logo" width="560" height="560"></div>
       <h1>{{BUSINESS}}</h1>
@@ -140,7 +139,7 @@
     <div class="wrap reviews__head">
       <div>
         <h2 id="reviews-title">Reviews</h2>
-        <p class="intro">Rated {{REVIEW_RATING}} out of 5 from {{REVIEW_COUNT}} Google reviews.{{REVIEWS_LINK}}</p>
+        <div class="score"><span class="score__figure" aria-hidden="true">{{REVIEW_RATING}}</span><div><span class="stars" aria-hidden="true"></span><p class="score__text"><span class="visually-hidden">Rated {{REVIEW_RATING}} out of 5.</span> {{REVIEW_COUNT}} Google reviews.{{REVIEWS_LINK}}</p></div></div>
       </div>
       <div class="reviews__controls">
         <span class="reviews__count" id="reviews-count"></span>
@@ -162,8 +161,10 @@
       <ul class="ways">
         {{CONTACT_WAYS}}
       </ul>
-      {{TOWNS}}
-      {{FOOT_HOURS}}
+      <div class="contact__more">
+        {{TOWNS}}
+        {{FOOT_HOURS}}
+      </div>
     </div>
   </section>
 </main>

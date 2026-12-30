@@ -1044,6 +1044,19 @@
     paint();
   })();
 
+  /* Phone: the bottom bar waits until the same two buttons at the top have scrolled away. */
+  (function () {
+    var bar = document.querySelector('.sticky-bar');
+    var top = document.querySelector('.hero .actions');
+    if (!bar || !top || !('IntersectionObserver' in window)) {
+      return;
+    }
+    bar.classList.add('is-waiting');
+    new IntersectionObserver(function (entries) {
+      bar.classList.toggle('is-waiting', entries[entries.length - 1].isIntersecting);
+    }).observe(top);
+  })();
+
   /* Section headings: the red bar draws in once, when the heading arrives. */
   (function () {
     var heads = Array.prototype.slice.call(document.querySelectorAll('main h2'));
@@ -1064,39 +1077,6 @@
     heads.forEach(function (head) {
       watcher.observe(head);
     });
-  })();
-
-  /* Hero light: follows a mouse; on touch screens it keeps its slow drift. */
-  (function () {
-    var hero = document.querySelector('.hero');
-    var light = document.querySelector('.hero__light');
-    if (!hero || !light || reduceMotion) {
-      return;
-    }
-    var queued = false;
-    var x = 0;
-    var y = 0;
-    hero.addEventListener('pointermove', function (event) {
-      if (event.pointerType && event.pointerType !== 'mouse') {
-        return;
-      }
-      var box = hero.getBoundingClientRect();
-      x = event.clientX - box.left;
-      y = event.clientY - box.top;
-      if (!queued) {
-        queued = true;
-        window.requestAnimationFrame(function () {
-          queued = false;
-          light.classList.add('is-tracking');
-          light.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-        });
-      }
-    });
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        hero.classList.toggle('is-off', !entries[0].isIntersecting);
-      }).observe(hero);
-    }
   })();
 
   render();

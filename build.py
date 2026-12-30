@@ -151,7 +151,7 @@ def main():
 
     def review_li(r):
         return (
-            '<li class="review">'
+            f'<li class="review{" review--short" if len(r["text"]) <= 60 else ""}">'
             '<span class="stars" role="img" aria-label="5 out of 5 stars"></span>'
             f'<blockquote>{esc(r["text"])}</blockquote>'
             f'<p class="review__name">{esc(r["name"])}</p>'
@@ -376,7 +376,7 @@ def main():
         sticky_second = f'<a class="btn btn-ghost" href="{tel(phone)}">Call</a>'
     else:
         sticky_second = '<a class="btn btn-ghost" href="#contact">Contact</a>' 
-    foot_hours = f'<p class="small">Hours: {esc(hours)}</p>' if hours else ""
+    foot_hours = f'<div class="hours-block"><h3 class="towns-title">Hours</h3><p>{esc(hours)}</p></div>' if hours else ""
 
     draft_bar = ""
     robots = ""
